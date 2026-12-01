@@ -31,7 +31,7 @@ configure_wifi7() {
             echo 'The selected source does not provide mtwifi-scripts' >&2
             exit 1
         }
-        for package in mtwifi-cfg wifi-scripts luci-app-mtwifi-cfg \
+        for package in be14-ucg luci-app-unifi luci-i18n-unifi-zh-cn mtwifi-dot1x mtwifi-cfg wifi-scripts luci-app-mtwifi-cfg \
             luci-i18n-mtwifi-cfg-zh-cn; do
             symbol="CONFIG_PACKAGE_${package}"
             sed -i "/^${symbol}=/d; /^# ${symbol} is not set$/d" "$cfg"
@@ -63,7 +63,8 @@ verify_ucode_wifi7() {
             return 1
         }
     done
-    for symbol in CONFIG_PACKAGE_mtwifi-cfg CONFIG_PACKAGE_wifi-scripts \
+    for symbol in CONFIG_PACKAGE_be14-ucg CONFIG_PACKAGE_luci-app-unifi CONFIG_PACKAGE_luci-i18n-unifi-zh-cn \
+        CONFIG_PACKAGE_mtwifi-dot1x CONFIG_PACKAGE_mtwifi-cfg CONFIG_PACKAGE_wifi-scripts \
         CONFIG_PACKAGE_luci-app-mtwifi-cfg CONFIG_PACKAGE_luci-i18n-mtwifi-cfg-zh-cn \
         CONFIG_PACKAGE_wifi-profile CONFIG_PACKAGE_wifi-script \
         CONFIG_PACKAGE_kmod-mt7996e CONFIG_PACKAGE_kmod-en_npu; do
@@ -78,7 +79,8 @@ verify_ucode_wifi7() {
 verify_wext_wifi7() {
     local cfg="$1" symbol
     [ -r "$cfg" ] || { echo "Cannot read config: $cfg" >&2; return 1; }
-    for symbol in CONFIG_PACKAGE_mtwifi-cfg CONFIG_PACKAGE_wifi-scripts \
+    for symbol in CONFIG_PACKAGE_be14-ucg CONFIG_PACKAGE_luci-app-unifi CONFIG_PACKAGE_luci-i18n-unifi-zh-cn \
+        CONFIG_PACKAGE_mtwifi-dot1x CONFIG_PACKAGE_mtwifi-cfg CONFIG_PACKAGE_wifi-scripts \
         CONFIG_PACKAGE_wireless-tools CONFIG_PACKAGE_luci-app-mtwifi-cfg \
         CONFIG_PACKAGE_luci-i18n-mtwifi-cfg-zh-cn CONFIG_PACKAGE_luci-lib-uqr \
         CONFIG_PACKAGE_luci-mod-network CONFIG_PACKAGE_rpcd-mod-iwinfo \
@@ -111,26 +113,29 @@ configure_luci() {
     local patch_dir="$build_root/patches/feeds/luci"
     local overview="$patch_dir/1019-luci-system-acceleration-row.patch"
     local index
-    local -a wireless=("$patch_dir"/102[0-8]-luci-mtwifi-*.patch)
+    local -a wireless=("$patch_dir"/102[0-9]-luci-mtwifi-*.patch)
 
     if ! git apply --reverse --check "$overview" >/dev/null 2>&1; then
         git apply "$overview"
     fi
     grep -qx 'CONFIG_PACKAGE_mtwifi-scripts=y' .config || return 0
-    [ -f "${wireless[0]}" ] || {
-        echo 'MTK wireless LuCI patches are missing' >&2
+    [ "${#wireless[@]}" -eq 10 ] || {
+        echo 'Incomplete MTK wireless LuCI patch series' >&2
         return 1
     }
 
-    # Later patches may change earlier context. Resume after the latest match.
-    for ((index=${#wireless[@]}-1; index>=0; index--)); do
-        if git apply --reverse --check "${wireless[index]}" >/dev/null 2>&1; then
+    # Reverse-check the complete prefix because the individual patches overlap.
+    for ((index=${#wireless[@]}; index>0; index--)); do
+        if git apply --reverse --check - < <(cat "${wireless[@]:0:index}") 2>/dev/null; then
             break
         fi
     done
-    for ((index+=1; index<${#wireless[@]}; index++)); do
-        git apply "${wireless[index]}"
+    for ((; index<${#wireless[@]}; index++)); do
+        if ! git apply --reverse --check "${wireless[index]}" >/dev/null 2>&1; then
+            git apply "${wireless[index]}" || return 1
+        fi
     done
+    git apply --reverse --check - < <(cat "${wireless[@]}")
 }
 
 case "${1:-}" in
@@ -218,7 +223,7 @@ git clone --depth=1 --single-branch --branch main https://github.com/MedyMa/luci
 echo "MedyMa LuCI source: $(git -C luci-app rev-parse HEAD)"
 mkdir -p "$_mtk_source_root/package/openwrt-packages"
 mtk_luci_packages=(
-    luci-app-fan luci-app-sfp-status luci-app-adguardhome
+    luci-app-fan luci-app-sfp-status luci-app-adguardhome luci-app-unifi
     luci-app-modemband luci-app-turboacc-mtk luci-app-traffic luci-app-hqos-mtk rpcd-mod-router-status
 )
 for package in "${mtk_luci_packages[@]}"; do
@@ -243,7 +248,8 @@ merge_package https://github.com/linkease/ddnsto-openwrt-package ddnsto-openwrt-
 merge_package https://github.com/linkease/ddnsto-openwrt-package ddnsto-openwrt-package/luci-app-ddnsto main
 popd
 
-sh "$GITHUB_WORKSPACE/scripts/fix-mihomo-source.sh" || exit 1
+sh "$GITHUB_WORKSPACE/scripts/fix-tuic-source.sh" || exit 1
+sh "$GITHUB_WORKSPACE/scripts/fix-helloworld-hashes.sh" || exit 1
 
 _go_values="feeds/packages/lang/golang/golang-values.mk"
 _go_feed_default="$(sed -n 's/^GO_DEFAULT_VERSION:=[[:space:]]*//p' "$_go_values" 2>/dev/null)"
@@ -257,7 +263,8 @@ case "$_go_default" in
         exit 1
         ;;
 esac
-if ! grep -qxF "PKG_NAME:=golang$_go_default" "feeds/packages/lang/golang/golang$_go_default/Makefile"; then
+_go_recipe="feeds/packages/lang/golang/golang$_go_default/Makefile"
+if ! grep -qxF "PKG_NAME:=golang$_go_default" "$_go_recipe"; then
     echo "Missing native Go $_go_default toolchain in the packages feed" >&2
     exit 1
 fi
@@ -271,17 +278,6 @@ mkdir -p package/OpenClash
 pushd package/OpenClash
 git clone --depth=1 https://github.com/vernesong/OpenClash
 popd
-
-for f in \
-    package/community/helloworld/simple-obfs/Makefile \
-    package/community/helloworld/shadowsocks-libev/Makefile; do
-    [ -f "$f" ] && sed -i '/^PKG_MIRROR_HASH:=/s/:=.*/:=skip/' "$f"
-done
-
-patch_makefile_dep \
-    package/openwrt-packages/adguardhome/Makefile \
-    'FRONTEND_HASH:=084bf3e00ca3e49487fc5a87270b4e1eb26617710ca6116b9e42ce90cb1ad358' \
-    'FRONTEND_HASH:=skip'
 
 f=feeds/packages/utils/containerd/Makefile
 if [ ! -f "$f" ]; then
@@ -313,12 +309,15 @@ for _luci_feed_patch in \
     "$GITHUB_WORKSPACE/patches/filogic/25.12/1004-luci-package-manager-apk-upload-untrusted-master.patch" \
     "$GITHUB_WORKSPACE/patches/filogic/25.12/1005-luci-dockerman-docker-menu.patch" \
     "$GITHUB_WORKSPACE/patches/filogic/25.12/1006-luci-argon-docker-menu-layout.patch" \
-    "$GITHUB_WORKSPACE/patches/filogic/25.12/1007-luci-dhcpv4-hide-empty-identifiers.patch"; do
+    "$GITHUB_WORKSPACE/patches/filogic/25.12/1007-luci-dhcpv4-hide-empty-identifiers.patch" \
+    "$GITHUB_WORKSPACE/patches/filogic/25.12/1008-luci-package-manager-success-log.patch" \
+    "$GITHUB_WORKSPACE/patches/filogic/25.12/1009-luci-package-manager-install-local-apk.patch"; do
     if ! git apply --reverse --check "$_luci_feed_patch" >/dev/null 2>&1; then
         git apply --check "$_luci_feed_patch"
         git apply "$_luci_feed_patch"
     fi
 done
+sh "$GITHUB_WORKSPACE/scripts/build-argon-styles.sh" package/community/luci-theme-argon
 if grep -q '^define Package/weechat-minimal$' feeds/packages/net/weechat/Makefile 2>/dev/null && \
     grep -qF ' +weechat ' feeds/luci/applications/luci-app-weechat/Makefile 2>/dev/null; then
     patch_makefile_dep feeds/luci/applications/luci-app-weechat/Makefile \
@@ -365,36 +364,6 @@ if [ -f "$_rust_makefile" ]; then
         echo 'WARNING: rust Makefile has no llvm.download-ci-llvm flag' >&2
     fi
 fi
-
-_ssl_makefile="feeds/luci/collections/luci-ssl-openssl/Makefile"
-if [ -f "$_ssl_makefile" ] && \
-    grep -qF -- '+px5g-openssl' "$_ssl_makefile" && \
-    [ ! -d package/utils/px5g-openssl ]; then
-    sed -i 's/+px5g-openssl/+px5g-standalone/' "$_ssl_makefile"
-    grep -qF -- '+px5g-standalone' "$_ssl_makefile" || {
-        echo 'Failed to switch luci-ssl-openssl to px5g-standalone' >&2
-        exit 1
-    }
-    echo "[DIY] luci-ssl-openssl: dep px5g-openssl -> px5g-standalone"
-fi
-
-patch_makefile_dep \
-    feeds/packages/lang/python/python-ubus/Makefile \
-    'PKG_BUILD_DEPENDS:=python-setuptools/host' \
-    'PKG_BUILD_DEPENDS:=python3/host'
-patch_makefile_dep \
-    package/feeds/packages/python-ubus/Makefile \
-    'PKG_BUILD_DEPENDS:=python-setuptools/host' \
-    'PKG_BUILD_DEPENDS:=python3/host'
-
-patch_makefile_dep \
-    feeds/packages/admin/zabbix/Makefile \
-    'libnetsnmp-ssl' \
-    'libnetsnmp'
-patch_makefile_dep \
-    package/feeds/packages/zabbix/Makefile \
-    'libnetsnmp-ssl' \
-    'libnetsnmp'
 
 patch_makefile_dep \
     package/boot/uboot-mediatek/patches/450-add-bpi-r4.patch \

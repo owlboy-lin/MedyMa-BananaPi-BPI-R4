@@ -20,7 +20,6 @@ env:
   OPENWRT_NAME: immortalwrt
   OPENWRT_DEVICE: MT7988_wifi7
   OPENWRT_LINE: '25.12'
-  GITHUB_TOKEN: ${{ secrets.GIT_USER_TOKEN }}
 
 jobs:
   build:
@@ -125,7 +124,7 @@ jobs:
           exit 1
         }
         cat .config
-        make download -j$(nproc) 2>&1
+        make -j"$(nproc)" --eval='download: private .SHELLFLAGS := -ec' download
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
 
@@ -273,4 +272,4 @@ jobs:
         delete_tags: true
         delete_tag_pattern: '^.*-immortalwrt_MT7988_wifi7-25\.12$'
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
