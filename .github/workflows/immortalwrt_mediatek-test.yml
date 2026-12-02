@@ -1,4 +1,4 @@
-name: immortalwrt_mediatek-test
+name: immortalwrt_mediatek-bpi-r4-test
 
 on:
   schedule:
@@ -12,7 +12,7 @@ permissions:
 env:
   REPO_URL: https://github.com/immortalwrt/immortalwrt
   REPO_BRANCH: openwrt-24.10
-  Firmware_Name: immortalwrt_mediatek-test
+  Firmware_Name: immortalwrt_mediatek-bpi-r4-test
   CONFIG_FILE: immortalwrt/mediatek/defconfig-test
   DIY_P1_SH: immortalwrt/diy-part1-test.sh
   DIY_P2_SH: immortalwrt/diy-part2-1.sh
