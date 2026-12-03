@@ -14,8 +14,8 @@ env:
   REPO_BRANCH: openwrt-25.12
   Firmware_Name: immortalwrt_25.12-bpi-r4-test
   CONFIG_FILE: immortalwrt/mediatek/defconfig-25.12-test
-  DIY_P1_SH: immortalwrt/diy-part5-test.sh
-  DIY_P2_SH: immortalwrt/diy-part6-test.sh
+  DIY_P1_SH: immortalwrt/diy-part5.sh
+  DIY_P2_SH: immortalwrt/diy-part6.sh
   SYS_INFO_SH: immortalwrt/system-Information.sh
   OPENWRT_NAME: immortalwrt
   OPENWRT_DEVICE: mediatek
