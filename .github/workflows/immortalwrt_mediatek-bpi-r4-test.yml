@@ -15,7 +15,7 @@ env:
   Firmware_Name: immortalwrt_mediatek-bpi-r4-test
   CONFIG_FILE: immortalwrt/mediatek/defconfig-test
   DIY_P1_SH: immortalwrt/diy-part1-test.sh
-  DIY_P2_SH: immortalwrt/diy-part2-1.sh
+  DIY_P2_SH: immortalwrt/diy-part2-test.sh
   SYS_INFO_SH: immortalwrt/system-Information.sh
   OPENWRT_NAME: immortalwrt
   OPENWRT_DEVICE: mediatek
