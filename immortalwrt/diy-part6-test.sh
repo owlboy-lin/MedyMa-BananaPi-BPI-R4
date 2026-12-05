@@ -30,7 +30,7 @@ case "${1:-}" in
     *) echo "Unknown DIY mode: $1" >&2; exit 2 ;;
 esac
 
-sed -i 's/192.168.1.1/192.168.89.10/g' package/base-files/files/bin/config_generate
+sed -i 's/192.168.1.1/192.168.89.1/g' package/base-files/files/bin/config_generate
 
 bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" --directory=package/kernel/mt76 \
     "$GITHUB_WORKSPACE/patches/filogic/mt76/1007-mt76-makefile-wed-enable.patch"
