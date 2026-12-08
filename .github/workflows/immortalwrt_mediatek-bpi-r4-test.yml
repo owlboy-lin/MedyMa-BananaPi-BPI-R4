@@ -135,8 +135,8 @@ jobs:
         make -j$(nproc) || make -j$(($(nproc)/2 + 1)) || make -j1 V=s
         CCACHE_DIR="$PWD/.ccache" staging_dir/host/bin/ccache --show-stats
         du -sh .ccache
-        echo "date1=$(date +'%Y.%m.%d')" >> $GITHUB_ENV
-        echo "date2=$(date "+%Y年%m月%d日")" >> $GITHUB_ENV
+        echo "date1=$(date +'%Y.%m.%d%H.%M')" >> $GITHUB_ENV
+        echo "date2=$(date "+%Y年%m月%d日-%H点%M分")" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
 
     - name: Save ccache
@@ -232,6 +232,22 @@ jobs:
       run: |
         cd openwrt/bin/targets/mediatek/filogic
         # rm -rf packages *mt798* *.config *.buildinfo *.json sha256sums
+        cd openwrt
+        mkdir -p ./artifact/firmware
+        mkdir -p ./artifact/package
+        mkdir -p ./artifact/buildinfo
+        rm -rf $(find ./bin/targets/ -type d -name "packages")
+        cp -rf $(find ./bin/targets/ -type f) ./artifact/firmware/
+        cp -rf $(find ./bin/packages/ -type f -name "*.apk") ./artifact/package/
+        cp -rf $(find ./bin/targets/ -type f -name "*.buildinfo" -o -name "*.manifest") ./artifact/buildinfo/
+        cp -f ./.config ./artifact/buildinfo/${{ env.Firmware_Name }}.info
+        cp -f ./.config ./artifact/firmware/${{ env.Firmware_Name }}.info
+        cp -f ./feeds.conf.default ./artifact/buildinfo/
+        grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
+        [ -s DEVICE_NAME ] && echo "DEVICE_NAME=_$(cat DEVICE_NAME)" >> $GITHUB_ENV
+        cd artifact/firmware/
+        rename "s/openwrt/${{ env.Firmware_Name }}${{ env.date1 }}/" *
+        rename "s/immortalwrt/${{ env.Firmware_Name }}${{ env.date1 }}/" *
         echo "FIRMWARE=$PWD" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
 
