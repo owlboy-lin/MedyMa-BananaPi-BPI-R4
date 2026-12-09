@@ -250,8 +250,6 @@ jobs:
         cp -f ./.config ./artifact/firmware/${{ env.Firmware_Name }}.info
         cp -f ./feeds.conf.default ./artifact/buildinfo/
         cd artifact/firmware/
-        rename "s/openwrt/${{ env.Firmware_Name }}${{ env.FILE_DATE }}/" *
-        rename "s/immortalwrt/${{ env.Firmware_Name }}${{ env.FILE_DATE }}/" *
         echo "FIRMWARE=$PWD" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
 
