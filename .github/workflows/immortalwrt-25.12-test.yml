@@ -231,7 +231,27 @@ jobs:
       if: ${{ steps.compile.outputs.status == 'success' && env.UPLOAD_FIRMWARE == 'true' && !cancelled() }}
       run: |
         cd openwrt/bin/targets/mediatek/filogic
+        for f in *; do
+          if [ -f "$f" ]; then
+            newname="${{ env.Firmware_Name }}_${{ env.date1 }}_$f"
+            mv -n "$f" "$newname"
+          fi
+        done
         # rm -rf packages *mt798* *.config *.buildinfo *.json sha256sums
+        cd openwrt
+        mkdir -p ./artifact/firmware
+        mkdir -p ./artifact/package
+        mkdir -p ./artifact/buildinfo
+        rm -rf $(find ./bin/targets/ -type d -name "packages")
+        cp -rf $(find ./bin/targets/ -type f) ./artifact/firmware/
+        cp -rf $(find ./bin/packages/ -type f -name "*.apk") ./artifact/package/
+        cp -rf $(find ./bin/targets/ -type f -name "*.buildinfo" -o -name "*.manifest") ./artifact/buildinfo/
+        cp -f ./.config ./artifact/buildinfo/${{ env.Firmware_Name }}.info
+        cp -f ./.config ./artifact/firmware/${{ env.Firmware_Name }}.info
+        cp -f ./feeds.conf.default ./artifact/buildinfo/
+        cd artifact/firmware/
+        rename "s/openwrt/${{ env.Firmware_Name }}${{ env.FILE_DATE }}/" *
+        rename "s/immortalwrt/${{ env.Firmware_Name }}${{ env.FILE_DATE }}/" *
         echo "FIRMWARE=$PWD" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
 
