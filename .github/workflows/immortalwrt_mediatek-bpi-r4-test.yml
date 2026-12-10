@@ -230,25 +230,42 @@ jobs:
       id: organize
       if: ${{ steps.compile.outputs.status == 'success' && env.UPLOAD_FIRMWARE == 'true' && !cancelled() }}
       run: |
-        cd openwrt/bin/targets/mediatek/filogic
         # rm -rf packages *mt798* *.config *.buildinfo *.json sha256sums
         cd openwrt
         mkdir -p ./artifact/firmware
         mkdir -p ./artifact/package
         mkdir -p ./artifact/buildinfo
-        rm -rf $(find ./bin/targets/ -type d -name "packages")
-        cp -rf $(find ./bin/targets/ -type f) ./artifact/firmware/
-        cp -rf $(find ./bin/packages/ -type f -name "*.apk") ./artifact/package/
-        cp -rf $(find ./bin/targets/ -type f -name "*.buildinfo" -o -name "*.manifest") ./artifact/buildinfo/
+
+        # 删除 targets 下 packages 目录
+        find ./bin/targets/ -type d -name "packages" -exec rm -rf {} +
+
+        # 复制各类文件到对应 artifact 目录
+        find ./bin/targets/ -type f -exec cp {} ./artifact/firmware/ \;
+        find ./bin/packages/ -type f -name "*.apk" -exec cp {} ./artifact/package/ \;
+        find ./bin/targets/ -type f \( -name "*.buildinfo" -o -name "*.manifest" \) -exec cp {} ./artifact/buildinfo/ \;
+
         cp -f ./.config ./artifact/buildinfo/${{ env.Firmware_Name }}.info
         cp -f ./.config ./artifact/firmware/${{ env.Firmware_Name }}.info
         cp -f ./feeds.conf.default ./artifact/buildinfo/
-        grep '^CONFIG_TARGET.*DEVICE.*=y' .config | sed -r 's/.*DEVICE_(.*)=y/\1/' > DEVICE_NAME
-        [ -s DEVICE_NAME ] && echo "DEVICE_NAME=_$(cat DEVICE_NAME)" >> $GITHUB_ENV
-        cd artifact/firmware/
-        rename "s/openwrt/${{ env.Firmware_Name }}${{ env.date1 }}/" *
-        rename "s/immortalwrt/${{ env.Firmware_Name }}${{ env.date1 }}/" *
-        echo "FIRMWARE=$PWD" >> $GITHUB_ENV
+
+        # 统一加前缀函数
+        add_prefix() {
+          local dir="$1"
+          cd "$dir"
+          for f in *; do
+            if [ -f "$f" ]; then
+              newname="${{ env.Firmware_Name }}_${{ env.date1 }}_$f"
+              mv -n "$f" "$newname"
+            fi
+          done
+          cd - > /dev/null
+        }
+
+        add_prefix ./artifact/firmware
+        add_prefix ./artifact/package
+        add_prefix ./artifact/buildinfo
+
+        echo "FIRMWARE=$PWD/artifact/firmware" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
 
     - name: Upload the firmware to github
