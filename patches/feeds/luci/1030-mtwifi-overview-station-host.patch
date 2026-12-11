@@ -1,0 +1,40 @@
+--- a/feeds/luci/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/60_wifi.js
++++ b/feeds/luci/modules/luci-mod-status/htdocs/luci-static/resources/view/status/include/60_wifi.js
+@@ -7,4 +7,22 @@
+ 'require rpc';
+ 'require firewall';
++
++const callStationHints = rpc.declare({
++	object: 'luci.unifi',
++	method: 'station_hints',
++	expect: { '': {} }
++});
++
++function stationHost(hosts, aliases, mac) {
++	const hint = aliases[mac.toUpperCase()];
++	if (hint?.source_mac) {
++		return { name: hint.name || hint.source_mac, ipv4: hint.ipaddrs?.[0], ipv6: hint.ip6addrs?.[0] };
++	}
++	return {
++		name: hosts.getHostnameByMACAddr(mac),
++		ipv4: hosts.getIPAddrByMACAddr(mac),
++		ipv6: hosts.getIP6AddrByMACAddr(mac)
++	};
++}
+ 
+ return baseclass.extend({
+@@ -199,4 +217,5 @@
+ 			firewall.getZones(),
+ 			L.hasSystemFeature('wifi') ? L.resolveDefault(uci.load('wireless')) : L.resolveDefault(),
++			L.resolveDefault(callStationHints(), {}),
+ 		]).then(L.bind(data => {
+ 			const tasks = [];
+@@ -267,7 +286,5 @@
+ 			for (let k = 0; k < networks[i].assoclist.length; k++) {
+ 				const bss = networks[i].assoclist[k];
+-				const name = hosthints.getHostnameByMACAddr(bss.mac);
+-				const ipv4 = hosthints.getIPAddrByMACAddr(bss.mac);
+-				const ipv6 = hosthints.getIP6AddrByMACAddr(bss.mac);
++				const { name, ipv4, ipv6 } = stationHost(hosthints, data[7], bss.mac);
+ 
+ 				let icon;

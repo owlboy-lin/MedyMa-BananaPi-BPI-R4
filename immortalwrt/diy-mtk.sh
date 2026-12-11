@@ -119,6 +119,10 @@ configure_luci() {
     if ! git apply --reverse --check "$overview" >/dev/null 2>&1; then
         git apply "$overview"
     fi
+    local station_patch="$patch_dir/1030-mtwifi-overview-station-host.patch"
+    if ! git apply --reverse --check "$station_patch" 2>/dev/null; then
+        git apply "$station_patch" || return 1
+    fi
     grep -qx 'CONFIG_PACKAGE_mtwifi-scripts=y' .config || return 0
     [ "${#wireless[@]}" -eq 10 ] || {
         echo 'Incomplete MTK wireless LuCI patch series' >&2
@@ -221,7 +225,17 @@ rm -rf -- "$_mtk_source_root/package/community/package/openwrt-packages/adguardh
 rm -rf -- "$_mtk_source_root/package/openwrt-packages/adguardhome"
 merge_package https://github.com/kenzok8/jell jell/adguardhome
 git clone --depth=1 --single-branch --branch main https://github.com/MedyMa/luci-app.git luci-app
-echo "MedyMa LuCI source: $(git -C luci-app rev-parse HEAD)"
+if [[ -n "${LUCI_REVISION:-}" ]]; then
+    [[ "$LUCI_REVISION" =~ ^[0-9a-f]{40}$ ]] || exit 1
+    git -C luci-app fetch --depth=1 origin "$LUCI_REVISION" || exit 1
+    git -C luci-app checkout --detach "$LUCI_REVISION" || exit 1
+fi
+_luci_sha=$(git -C luci-app rev-parse --verify 'HEAD^{commit}') || exit 1
+[[ "$_luci_sha" =~ ^[0-9a-f]{40}$ && ( -z "${LUCI_REVISION:-}" || "$_luci_sha" == "$LUCI_REVISION" ) ]] || exit 1
+printf 'MedyMa LuCI source: %s\n' "$_luci_sha"
+if [[ -n "${GITHUB_ENV:-}" ]]; then
+    printf 'MEDYMA_LUCI_SHA=%s\n' "$_luci_sha" >> "$GITHUB_ENV" || exit 1
+fi
 mkdir -p "$_mtk_source_root/package/openwrt-packages"
 mtk_luci_packages=(
     luci-app-fan luci-app-sfp-status luci-app-adguardhome luci-app-unifi

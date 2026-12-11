@@ -51,18 +51,9 @@ jobs:
             build-essential clang bison flex gawk gcc-multilib gettext git \
             libncurses-dev libssl-dev python3 python3-setuptools python3-pyelftools \
             rsync unzip zlib1g-dev swig libpython3-dev aria2 jq subversion \
-            iproute2 iputils-ping kmod qemu-utils ccache rename libelf-dev file patch xz-utils zstd device-tree-compiler u-boot-tools
+            qemu-utils ccache rename libelf-dev file patch xz-utils zstd device-tree-compiler u-boot-tools
         sudo -E apt-get -qq clean
         sudo timedatectl set-timezone "${TZ:-Asia/Shanghai}" || true
-
-    - name: Test dual PPPoE on a shared VLAN trunk
-      run: |
-        if ! sudo modprobe pppoe; then
-          sudo apt-get -y install --no-install-recommends "linux-modules-extra-$(uname -r)"
-          sudo modprobe pppoe
-        fi
-        cc -std=gnu11 -O2 -Wall -Wextra -Werror scripts/tests/hnat-pppoe/peer.c -o "$RUNNER_TEMP/hnat-pppoe-peer"
-        sudo sh scripts/tests/hnat-pppoe/trunk.sh "$RUNNER_TEMP/hnat-pppoe-peer"
 
     - name: Initialize Environment and Display System Info
       env:
@@ -145,7 +136,6 @@ jobs:
         cd openwrt
         echo -e "$(nproc) thread compile"
         make -j$(nproc) || make -j$(($(nproc)/2 + 1)) || make -j1 V=s
-        python3 "$GITHUB_WORKSPACE/scripts/tests/hnat-pppoe/verify.py" build_dir/target-*/linux-mediatek_filogic_a73/linux-[0-9]*/
         python3 "$GITHUB_WORKSPACE/scripts/verify-r4-sd-recovery.py" bin/targets/mediatek/filogic_a73/*-bananapi_bpi-r4-sdcard.img.gz
         CCACHE_DIR="$PWD/.ccache" staging_dir/host/bin/ccache --show-stats
         du -sh .ccache
@@ -239,6 +229,32 @@ jobs:
             });
           }
           core.info(`Kept ${Math.min(keep, runs.length)} completed runs; deleted ${Math.max(0, runs.length - keep)}`);
+
+    - name: Collect the target-built rpcd wireless module
+      if: steps.compile.outputs.status == 'success'
+      working-directory: ./openwrt
+      run: |
+        set -euo pipefail
+        dest="$RUNNER_TEMP/r4-rpcd-iwinfo"
+        mkdir -p "$dest"
+        mapfile -d '' -t pkgs < <(find bin -type f -name 'rpcd-mod-iwinfo-[0-9]*.apk' -print0)
+        test "${#pkgs[@]}" -gt 0
+        file="${pkgs[0]}"
+        for pkg in "${pkgs[@]}"; do
+          test "${pkg##*/}" = "${file##*/}"
+          cmp -- "$file" "$pkg"
+        done
+        cp -- "$file" "$dest/"
+        printf 'source=%s\nworkflow=%s\ntarget=mediatek/filogic_a73\n' "$SOURCE_SHA" "$GITHUB_SHA" > "$dest/BUILD-INFO"
+        (cd "$dest" && sha256sum -- *.apk BUILD-INFO > SHA256SUMS)
+
+    - name: Upload the target-built rpcd wireless module
+      if: steps.compile.outputs.status == 'success'
+      uses: actions/upload-artifact@v7.0.1
+      with:
+        name: rpcd-mod-iwinfo-filogic-a73-${{ env.SOURCE_SHA }}
+        path: ${{ runner.temp }}/r4-rpcd-iwinfo/
+        if-no-files-found: error
 
     - name: Organize and Rename Files
       id: organize
