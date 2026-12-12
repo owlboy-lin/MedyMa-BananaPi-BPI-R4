@@ -4,7 +4,7 @@ CONFIG_TARGET_mediatek_filogic_DEVICE_bananapi_bpi-r4=y
 
 # ---------------- bootloader 必备（生成snand/emmc镜像核心） ----------------
 
-CONFIG_TARGET_MULTI_PROFILE=y
+# CONFIG_TARGET_MULTI_PROFILE is not set
 
 CONFIG_PACKAGE_uboot-mediatek-mt7988-bpi-r4=y
 CONFIG_PACKAGE_atf-mediatek-mt7988-bpi-r4=y
