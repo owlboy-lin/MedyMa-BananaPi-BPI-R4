@@ -77,7 +77,8 @@ pushd package/community
 
 # 保留 helloworld 源（dev 分支，包含 tuic-client）
 git clone --depth=1 -b dev https://github.com/fw876/helloworld
-
+# 立刻干掉里面的 gn，避免后续被注册
+rm -rf ./helloworld/gn
 git clone --depth=1 -b main https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git
 git clone --depth=1 -b main https://github.com/Openwrt-Passwall/openwrt-passwall.git
 git clone --depth=1 -b main https://github.com/Openwrt-Passwall/openwrt-passwall2.git
