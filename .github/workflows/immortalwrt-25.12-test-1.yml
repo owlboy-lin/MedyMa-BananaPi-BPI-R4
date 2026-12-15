@@ -12,9 +12,9 @@ permissions:
 env:
   REPO_URL: https://github.com/immortalwrt/immortalwrt
   REPO_BRANCH: openwrt-25.12
-  Firmware_Name: immortalwrt_25.12-bpi-r4-test
+  Firmware_Name: immortalwrt_25.12-bpi-r4-test-1
   CONFIG_FILE: immortalwrt/mediatek/defconfig-25.12-test
-  DIY_P1_SH: immortalwrt/diy-part5-test.sh
+  DIY_P1_SH: immortalwrt/diy-part5-test-1.sh
   DIY_P2_SH: immortalwrt/diy-part6-test.sh
   UPLOAD_BIN_DIR: false
   UPLOAD_FIRMWARE: true
