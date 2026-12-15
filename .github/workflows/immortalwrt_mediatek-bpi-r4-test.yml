@@ -27,7 +27,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
 
     steps:
     - name: Maximize build space
@@ -87,16 +87,16 @@ jobs:
       with:
         ccache: 'false'
         prefix: ${{ github.workspace }}/openwrt
-        mixkey: ${{ env.OPENWRT_NAME }}-${{ env.OPENWRT_DEVICE }}-${{ env.REPO_BRANCH }}
+        mixkey: ${{ env.Firmware_Name }}-${{ env.OPENWRT_NAME }}-${{ env.OPENWRT_DEVICE }}-${{ env.REPO_BRANCH }}
 
     - name: Restore ccache
       id: ccache-restore
       uses: actions/cache/restore@v5.0.5
       with:
         path: openwrt/.ccache
-        key: ccache-${{ env.OPENWRT_NAME }}-${{ env.OPENWRT_DEVICE }}-${{ env.REPO_BRANCH }}-${{ steps.cache-key.outputs.ccache_period }}
+        key: ccache-${{ env.Firmware_Name }}-${{ env.OPENWRT_NAME }}-${{ env.OPENWRT_DEVICE }}-${{ env.REPO_BRANCH }}-${{ steps.cache-key.outputs.ccache_period }}
         restore-keys: |
-          ccache-${{ env.OPENWRT_NAME }}-${{ env.OPENWRT_DEVICE }}-${{ env.REPO_BRANCH }}-
+          ccache-${{ env.Firmware_Name }}-${{ env.OPENWRT_NAME }}-${{ env.OPENWRT_DEVICE }}-${{ env.REPO_BRANCH }}-
 
     - name: Update base feed indexes
       working-directory: ./openwrt
@@ -153,8 +153,8 @@ jobs:
       continue-on-error: true
       uses: actions/github-script@v8
       env:
-        CCACHE_PREFIX: ccache-${{ env.OPENWRT_NAME }}-${{ env.OPENWRT_DEVICE }}-${{ env.REPO_BRANCH }}-
-        TOOLCHAIN_PREFIX: ${{ env.OPENWRT_NAME }}-${{ env.OPENWRT_DEVICE }}-${{ env.REPO_BRANCH }}-cache-openwrt-
+        CCACHE_PREFIX: ccache-${{ env.Firmware_Name }}-${{ env.OPENWRT_NAME }}-${{ env.OPENWRT_DEVICE }}-${{ env.REPO_BRANCH }}-
+        TOOLCHAIN_PREFIX: ${{ env.Firmware_Name }}-${{ env.OPENWRT_NAME }}-${{ env.OPENWRT_DEVICE }}-${{ env.REPO_BRANCH }}-cache-openwrt-
         CURRENT_CCACHE_KEY: ${{ steps.ccache-restore.outputs.cache-primary-key }}
       with:
         github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -232,16 +232,13 @@ jobs:
       id: organize
       if: ${{ steps.compile.outputs.status == 'success' && env.UPLOAD_FIRMWARE == 'true' && !cancelled() }}
       run: |
-        # rm -rf packages *mt798* *.config *.buildinfo *.json sha256sums
         cd openwrt
         mkdir -p ./artifact/firmware
         mkdir -p ./artifact/package
         mkdir -p ./artifact/buildinfo
 
-        # 删除 targets 下 packages 目录
         find ./bin/targets/ -type d -name "packages" -exec rm -rf {} +
 
-        # 复制各类文件到对应 artifact 目录
         find ./bin/targets/ -type f -exec cp {} ./artifact/firmware/ \;
         find ./bin/packages/ -type f -name "*.apk" -exec cp {} ./artifact/package/ \;
         find ./bin/targets/ -type f \( -name "*.buildinfo" -o -name "*.manifest" \) -exec cp {} ./artifact/buildinfo/ \;
@@ -250,7 +247,6 @@ jobs:
         cp -f ./.config ./artifact/firmware/${{ env.Firmware_Name }}.info
         cp -f ./feeds.conf.default ./artifact/buildinfo/
 
-        # 统一加前缀函数
         add_prefix() {
           local dir="$1"
           cd "$dir"
