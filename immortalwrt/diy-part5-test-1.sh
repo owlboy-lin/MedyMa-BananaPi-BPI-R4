@@ -75,7 +75,7 @@ rm -rf feeds/packages/net/{xray-core,v2ray-geodata,sing-box,chinadns-ng,dns2sock
 mkdir -p package/community
 pushd package/community
 
-# ========== 恢复 helloworld 源（dev 分支，包含 tuic-client） ==========
+# 保留 helloworld 源（dev 分支，包含 tuic-client）
 git clone --depth=1 -b dev https://github.com/fw876/helloworld
 
 git clone --depth=1 -b main https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git
@@ -101,25 +101,25 @@ merge_package "-b main https://github.com/linkease/ddnsto-openwrt-package" ddnst
 merge_package "-b main https://github.com/linkease/ddnsto-openwrt-package" ddnsto-openwrt-package/luci-app-ddnsto
 popd
 
-# ========== helloworld 专项修复 ==========
-# 1. 执行原有的 tuic 和哈希修复脚本（现在源已存在，可正常运行）
+# ========== 以下为原 Fix common package 的包级修复，已整合到此处 ==========
+# 1. helloworld 专项修复：执行源专属修复脚本
 sh "$GITHUB_WORKSPACE/scripts/fix-tuic-source.sh" || exit 1
 sh "$GITHUB_WORKSPACE/scripts/fix-helloworld-hashes.sh" || exit 1
 
-# 2. 修复 gn 宿主编译失败：移除 helloworld 旧版 gn，改用官方 feeds 适配版
+# 2. 修复 gn 宿主编译失败：移除 helloworld 旧版 gn，后续用官方 feeds 适配版
 rm -rf package/community/helloworld/gn
 
-# 3. 清理 helloworld 与 PassWall 重复的核心包，避免依赖冲突，保留 ssr-plus 和独有组件
+# 3. 清理 helloworld 与 PassWall 重复核心包，避免依赖冲突
 rm -rf package/community/helloworld/{xray-core,v2ray-core,sing-box,hysteria,shadowsocks-rust,shadowsocksr-libev,chinadns-ng,dns2socks,ipt2socks,microsocks,naiveproxy,simple-obfs,tcping,v2ray-plugin,xray-plugin,shadow-tls,mosdns,mihomo}
 
-# ========== 通用编译问题修复 ==========
-# 移除 mosquitto，彻底规避 OpenSSL 3.x 编译兼容问题
+# 4. 移除 mosquitto 包，彻底规避 OpenSSL 3.x 编译兼容问题
 rm -rf feeds/packages/net/mosquitto
 
-# 修复 samba4 无效依赖 libcrypt-compat 警告
+# 5. 修复 samba4 无效依赖 libcrypt-compat 警告
 if [ -f feeds/packages/net/samba4/Makefile ]; then
     sed -i 's/libcrypt-compat //g' feeds/packages/net/samba4/Makefile
 fi
+# ======================================================================
 
 _go_values="feeds/packages/lang/golang/golang-values.mk"
 _go_feed_default="$(sed -n 's/^GO_DEFAULT_VERSION:=[[:space:]]*//p' "$_go_values" 2>/dev/null)"
