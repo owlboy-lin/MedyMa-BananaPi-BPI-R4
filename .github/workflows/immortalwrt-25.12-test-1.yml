@@ -14,7 +14,7 @@ env:
   REPO_BRANCH: openwrt-25.12
   Firmware_Name: immortalwrt_25.12-bpi-r4-test
   CONFIG_FILE: immortalwrt/mediatek/defconfig-25.12-test
-  DIY_P1_SH: immortalwrt/diy-part5-test-1.sh
+  DIY_P1_SH: immortalwrt/diy-part5-test.sh
   DIY_P2_SH: immortalwrt/diy-part6-test.sh
   UPLOAD_BIN_DIR: false
   UPLOAD_FIRMWARE: true
@@ -118,33 +118,6 @@ jobs:
         chmod +x $OPENWRT_NAME/*.sh && cd openwrt
         $GITHUB_WORKSPACE/$DIY_P2_SH
 
-    - name: Fix common package compatibility issues
-      working-directory: ./openwrt
-      run: |
-        # 1. 移除 mosquitto 全量相关包，彻底绕开 OpenSSL 3 编译兼容问题
-        sed -i '/CONFIG_PACKAGE_mosquitto/d' .config
-        sed -i '/CONFIG_PACKAGE_libmosquitto/d' .config
-        if [ -d feeds/packages/net/mosquitto ]; then
-          mv feeds/packages/net/mosquitto feeds/packages/net/mosquitto.bak
-        fi
-
-        # 如需保留 mosquitto，注释上面4行，取消下面修复代码的注释
-        # if [ -f feeds/packages/net/mosquitto/Makefile ]; then
-        #   sed -i '/TARGET_CFLAGS +=/a TARGET_CFLAGS += -DOPENSSL_API_COMPAT=0x10100000L' feeds/packages/net/mosquitto/Makefile
-        #   sed -i '/HOST_CFLAGS +=/a HOST_CFLAGS += -DOPENSSL_API_COMPAT=0x10100000L' feeds/packages/net/mosquitto/Makefile || true
-        # fi
-
-        # 2. 替换第三方 gn 为官方源版本，修复宿主端编译失败
-        if [ -d package/community/helloworld/gn ]; then
-          rm -rf package/community/helloworld/gn
-        fi
-        ./scripts/feeds install gn || true
-
-        # 3. 修复 samba4 无效依赖 libcrypt-compat 警告
-        if [ -f feeds/packages/net/samba4/Makefile ]; then
-          sed -i 's/libcrypt-compat //g' feeds/packages/net/samba4/Makefile
-        fi
-
     - name: Download the installation package
       id: package
       run: |
@@ -164,11 +137,11 @@ jobs:
       run: |
         cd openwrt
         echo -e "$(nproc) thread compile"
-        # 优化降级逻辑：两次多线程失败后直接退出，不自动跑单线程避免超时
+        # 全线程编译失败则减半线程重试，再次失败直接退出，不跑单线程避免超时
         make -j$(nproc) || {
-          echo "===== 全线程编译失败，减半线程重试 ====="
+          echo "===== Full thread compilation failed, retrying with half threads ====="
           make -j$(( $(nproc)/2 )) || {
-            echo "===== 编译失败，如需排查请手动改为 make -j1 V=s ====="
+            echo "===== Compilation failed. Use 'make -j1 V=s' manually for troubleshooting ====="
             exit 1
           }
         }
