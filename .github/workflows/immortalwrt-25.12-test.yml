@@ -14,8 +14,8 @@ env:
   REPO_BRANCH: openwrt-25.12
   Firmware_Name: immortalwrt_25.12-bpi-r4-test
   CONFIG_FILE: immortalwrt/mediatek/defconfig-25.12-test
-  DIY_P1_SH: immortalwrt/diy-part5-test.sh
-  DIY_P2_SH: immortalwrt/diy-part6-test.sh
+  DIY_P1_SH: immortalwrt/diy-part5.sh
+  DIY_P2_SH: immortalwrt/diy-part6.sh
   UPLOAD_BIN_DIR: false
   UPLOAD_FIRMWARE: true
   UPLOAD_BUILDINFO: true
@@ -27,7 +27,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
 
     steps:
     - name: Maximize build space
@@ -43,7 +43,7 @@ jobs:
         remove-codeql: 'true'
 
     - name: Check out the project branch
-      uses: actions/checkout@v7.0.1
+      uses: actions/checkout@v6.0.2
 
     - name: Initialize the compilation environment
       run: |
@@ -52,19 +52,10 @@ jobs:
         export DEBIAN_FRONTEND=noninteractive
         sudo -E apt-get -qq update
         sudo -E apt-get -y -qq install --no-install-recommends \
-            build-essential autoconf automake autopoint binutils bison bzip2 \
-            ccache clang cmake cpio curl device-tree-compiler flex gawk \
-            gcc-multilib g++-multilib gettext git gnutls-dev gperf haveged \
-            help2man intltool lib32gcc-s1 libc6-dev-i386 libelf-dev \
-            libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev \
-            libncurses-dev libreadline-dev libssl-dev libtool libyaml-dev \
-            libz-dev libpython3-dev lld llvm lrzsz mkisofs msmtp nano \
-            ninja-build p7zip p7zip-full patch pkgconf python3 python3-setuptools \
-            python3-pyelftools python3-pip python3-ply python3-docutils \
-            qemu-utils re2c rsync scons squashfs-tools subversion swig \
-            texinfo uglifyjs unzip upx-ucl vim wget xmlto xxd zlib1g-dev \
-            zstd aria2 jq rename file xz-utils
-        sudo -E apt-get -qq autoremove -y
+            build-essential clang bison flex gawk gcc-multilib gettext git \
+            libncurses-dev libssl-dev python3 python3-setuptools python3-pyelftools \
+            rsync unzip zlib1g-dev swig libpython3-dev aria2 jq subversion \
+            qemu-utils ccache rename libelf-dev file patch xz-utils zstd
         sudo -E apt-get -qq clean
         sudo timedatectl set-timezone "${TZ:-Asia/Shanghai}" || true
 
@@ -237,49 +228,16 @@ jobs:
       id: organize
       if: ${{ steps.compile.outputs.status == 'success' && env.UPLOAD_FIRMWARE == 'true' && !cancelled() }}
       run: |
-        # rm -rf packages *mt798* *.config *.buildinfo *.json sha256sums
-        cd openwrt
-        mkdir -p ./artifact/firmware
-        mkdir -p ./artifact/package
-        mkdir -p ./artifact/buildinfo
-
-        # 删除 targets 下 packages 目录
-        find ./bin/targets/ -type d -name "packages" -exec rm -rf {} +
-
-        # 复制各类文件到对应 artifact 目录
-        find ./bin/targets/ -type f -exec cp {} ./artifact/firmware/ \;
-        find ./bin/packages/ -type f -name "*.apk" -exec cp {} ./artifact/package/ \;
-        find ./bin/targets/ -type f \( -name "*.buildinfo" -o -name "*.manifest" \) -exec cp {} ./artifact/buildinfo/ \;
-
-        cp -f ./.config ./artifact/buildinfo/${{ env.Firmware_Name }}.info
-        cp -f ./.config ./artifact/firmware/${{ env.Firmware_Name }}.info
-        cp -f ./feeds.conf.default ./artifact/buildinfo/
-
-        # 统一加前缀函数
-        add_prefix() {
-          local dir="$1"
-          cd "$dir"
-          for f in *; do
-            if [ -f "$f" ]; then
-              newname="${{ env.Firmware_Name }}_${{ env.date1 }}_$f"
-              mv -n "$f" "$newname"
-            fi
-          done
-          cd - > /dev/null
-        }
-
-        add_prefix ./artifact/firmware
-        add_prefix ./artifact/package
-        add_prefix ./artifact/buildinfo
-
-        echo "FIRMWARE=$PWD/artifact/firmware" >> $GITHUB_ENV
+        cd openwrt/bin/targets/mediatek/filogic
+        rm -rf packages *mt798* *.config *.buildinfo *.json sha256sums
+        echo "FIRMWARE=$PWD" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
 
     - name: Upload the firmware to github
       uses: actions/upload-artifact@v7.0.1
       if: steps.organize.outputs.status == 'success' && !cancelled()
       with:
-        name: ${{ env.Firmware_Name }}_${{ env.date1 }}_${{ env.OPENWRT_NAME }}_${{ env.OPENWRT_DEVICE }}_${{ env.REPO_BRANCH }}
+        name: ${{ env.date1 }}_${{ env.OPENWRT_NAME }}_${{ env.OPENWRT_DEVICE }}_${{ env.REPO_BRANCH }}
         path: ${{ env.FIRMWARE }}
 
     - name: Generate release tags
