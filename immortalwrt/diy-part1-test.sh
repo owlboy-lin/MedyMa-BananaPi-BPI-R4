@@ -42,6 +42,7 @@ fi
 rm -rf feeds/luci/themes/luci-theme-argon
 rm -rf feeds/luci/applications/luci-app-argon-config
 rm -rf feeds/luci/applications/luci-app-passwall
+rm -rf feeds/luci/applications/luci-app-mosdns
 rm -rf feeds/luci/applications/luci-app-modemband
 rm -rf feeds/packages/net/adguardhome
 rm -rf feeds/packages/net/samba4
