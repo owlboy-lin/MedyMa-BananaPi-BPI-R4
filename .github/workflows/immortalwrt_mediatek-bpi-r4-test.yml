@@ -137,7 +137,7 @@ jobs:
         make -j$(nproc) || make -j$(($(nproc)/2 + 1)) || make -j1 V=s
         CCACHE_DIR="$PWD/.ccache" staging_dir/host/bin/ccache --show-stats
         du -sh .ccache
-        echo "date1=$(date +'%Y.%m.%d')" >> $GITHUB_ENV
+        echo "date1=$(date +'%Y.%m.%d.%H%M%S')" >> $GITHUB_ENV
         echo "date2=$(date "+%Y年%m月%d日")" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
 
