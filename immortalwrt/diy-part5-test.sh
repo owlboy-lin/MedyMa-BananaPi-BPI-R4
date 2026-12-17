@@ -129,10 +129,6 @@ fi
 if [ "$_go_default" != "$_go_feed_default" ]; then
     sed -i "s/^GO_DEFAULT_VERSION:=.*/GO_DEFAULT_VERSION:=$_go_default/" "$_go_values" || exit 1
 fi
-rm -rf feeds/packages/net/mosdns
-rm -rf feeds/luci/applications/luci-app-mosdns
-rm -rf package/mosdns
-git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
 
 mkdir -p package/OpenClash
 pushd package/OpenClash
@@ -169,6 +165,11 @@ fi
 ./scripts/feeds install -a
 
 ./scripts/feeds install c-ares udns
+
+rm -rf feeds/packages/net/mosdns
+rm -rf feeds/luci/applications/luci-app-mosdns
+rm -rf package/mosdns
+git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
 
 for f in \
     package/base-files/files/etc/apk/repositories \
