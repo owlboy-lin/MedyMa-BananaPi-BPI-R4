@@ -223,6 +223,11 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
     "$patch_dir/1000-luci-status-60wifi-master.patch" \
     "$patch_dir/1001-luci-wireless-combined-master.patch"
 
+
+# 调试：输出 BPI-R4 设备定义的完整内容
+grep -A 25 'define Device/bananapi_bpi-r4' target/linux/mediatek/image/filogic.mk
+
+
 # ========== 优化：精准移除 BPI-R4 设备定义内的 sdcard 目标，绕过 44MB 体积限制 ==========
 # 仅在 bananapi_bpi-r4 设备定义块内操作，避免全局误删
 sed -i '/define Device\/bananapi_bpi-r4/,/endef/ { s/\bsdcard\b//g; s/  */ /g }' target/linux/mediatek/image/filogic.mk
