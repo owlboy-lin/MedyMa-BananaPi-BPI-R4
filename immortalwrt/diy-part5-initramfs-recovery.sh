@@ -223,5 +223,5 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
     "$patch_dir/1000-luci-status-60wifi-master.patch" \
     "$patch_dir/1001-luci-wireless-combined-master.patch"
 
-# 兜底方案：直接删除 BPI-R4 相关行中的 sdcard 关键字
-sed -i '/bananapi_bpi-r4/s/ sdcard//g' target/linux/mediatek/image/filogic.mk
+# ========== 在这里插入 sdcard 修复命令 ==========
+sed -i '/define Device\/bananapi_bpi-r4/,/endef/ s/IMAGES.*sdcard//' target/linux/mediatek/image/filogic.mk
