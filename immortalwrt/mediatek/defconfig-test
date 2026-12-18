@@ -8,7 +8,7 @@ CONFIG_TOOLCHAINOPTS=y
 #------------------保留initramfs recovery（救砖用，必开）----------------
 
 # 必须开启，生成 recovery
-# CONFIG_TARGET_ROOTFS_INITRAMFS=y
+# CONFIG_TARGET_ROOTFS_INITRAMFS is not set
 
 # ---------------- NAND UBI 驱动工具 ----------------
 
