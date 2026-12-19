@@ -226,7 +226,8 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
 
 # ========== 放宽 BPI-R4 系列 sdcard 镜像体积上限至 256MB ==========
 _filogic_mk="target/linux/mediatek/image/filogic.mk"
-_target_size=536870912  268435456  # 256MB (268435456)，可按需替换为 536870912（512MB）
+_target_size=536870912  
+  # 256MB (268435456)，可按需替换为 536870912（512MB）
 
 # 全局替换原 44MB 限制（46137344 字节），兼容所有 BPI-R4 变体设备
 if grep -q '46137344' "$_filogic_mk"; then
