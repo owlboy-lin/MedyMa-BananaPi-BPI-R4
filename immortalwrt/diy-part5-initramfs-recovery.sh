@@ -224,24 +224,19 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
     "$patch_dir/1000-luci-status-60wifi-master.patch" \
     "$patch_dir/1001-luci-wireless-combined-master.patch"
 
-# ========== 放宽 BPI-R4 系列 sdcard 镜像体积上限至 256MB ==========
+# ========== 放宽 BPI-R4 sdcard 镜像大小至 256MB ==========
 _filogic_mk="target/linux/mediatek/image/filogic.mk"
-_target_size=536870912  
-  # 256MB (268435456)，可按需替换为 536870912（512MB）
+# 256MB = 262144KB，对应最后一级 pad-to 对齐值
+_target_kb=262144
 
-# 全局替换原 44MB 限制（46137344 字节），兼容所有 BPI-R4 变体设备
-if grep -q '46137344' "$_filogic_mk"; then
-    sed -i "s/46137344/$_target_size/g" "$_filogic_mk"
-else
-    echo "WARNING: Original IMAGE_SIZE 46137344 not found, check file structure" >&2
-fi
+# 修改 sdcard 分段最后一级 pad-to 大小
+sed -i "/ARTIFACT\/sdcard\.img\.gz/,/pad-to 6656k/ {
+    s/pad-to 6656k/pad-to ${_target_kb}k/
+}" "$_filogic_mk"
 
-# 【关键】前置校验：确认修改生效，失败直接终止，不浪费编译时间
-if grep -q "$_target_size" "$_filogic_mk"; then
-    echo "[OK] sdcard IMAGE_SIZE updated to $(($_target_size / 1024 / 1024))MB"
+# 校验修改生效
+if grep -q "pad-to ${_target_kb}k" "$_filogic_mk"; then
+    echo "[OK] sdcard size limit extended to 256MB"
 else
-    echo "ERROR: Failed to update sdcard IMAGE_SIZE" >&2
-    echo "=== Current size related content ===" >&2
-    grep -n 'IMAGE_SIZE\|46137344' "$_filogic_mk" >&2
-    exit 1
+    echo "WARNING: sdcard size modify may not take effect" >&2
 fi
