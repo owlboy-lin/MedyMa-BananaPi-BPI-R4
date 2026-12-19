@@ -224,17 +224,23 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
     "$patch_dir/1000-luci-status-60wifi-master.patch" \
     "$patch_dir/1001-luci-wireless-combined-master.patch"
 
-# # 将 BPI-R4 的 sdcard 镜像上限改为 512MB（536870912 字节）
-
+# ========== 放宽 BPI-R4 系列 sdcard 镜像体积上限至 256MB ==========
 _filogic_mk="target/linux/mediatek/image/filogic.mk"
+_target_size=536870912  268435456  # 256MB (268435456)，可按需替换为 536870912（512MB）
 
-# 将 BPI-R4 common 模板的 sdcard 镜像上限改为 512MB（536870912 字节）
-sed -i '/define Device\/bananapi_bpi-r4-common/,/endef/ s/IMAGE_SIZE := 46137344/IMAGE_SIZE := 536870912/' "$_filogic_mk"
-
-# 校验
-if grep -A 30 'define Device/bananapi_bpi-r4-common' "$_filogic_mk" | grep -q 'IMAGE_SIZE := 536870912'; then
-    echo "[OK] IMAGE_SIZE updated to 512MB"
+# 全局替换原 44MB 限制（46137344 字节），兼容所有 BPI-R4 变体设备
+if grep -q '46137344' "$_filogic_mk"; then
+    sed -i "s/46137344/$_target_size/g" "$_filogic_mk"
 else
-    echo "ERROR: IMAGE_SIZE update failed" >&2
+    echo "WARNING: Original IMAGE_SIZE 46137344 not found, check file structure" >&2
+fi
+
+# 【关键】前置校验：确认修改生效，失败直接终止，不浪费编译时间
+if grep -q "$_target_size" "$_filogic_mk"; then
+    echo "[OK] sdcard IMAGE_SIZE updated to $(($_target_size / 1024 / 1024))MB"
+else
+    echo "ERROR: Failed to update sdcard IMAGE_SIZE" >&2
+    echo "=== Current size related content ===" >&2
+    grep -n 'IMAGE_SIZE\|46137344' "$_filogic_mk" >&2
     exit 1
 fi
