@@ -224,27 +224,17 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
     "$patch_dir/1000-luci-status-60wifi-master.patch" \
     "$patch_dir/1001-luci-wireless-combined-master.patch"
 
+# # 将 BPI-R4 的 sdcard 镜像上限改为 512MB（536870912 字节）
 
-# ========== 彻底禁用所有 BPI-R4 变体的 sdcard 镜像生成 ==========
 _filogic_mk="target/linux/mediatek/image/filogic.mk"
 
-# 在 common 父模板的 ARTIFACTS 块中删除 sdcard.img.gz 整段定义
-sed -i '/define Device\/bananapi_bpi-r4-common/,/endef/ {
-    /sdcard\.img\.gz/d
-}' "$_filogic_mk"
+# 将 BPI-R4 common 模板的 sdcard 镜像上限改为 512MB（536870912 字节）
+sed -i '/define Device\/bananapi_bpi-r4-common/,/endef/ s/IMAGE_SIZE := 46137344/IMAGE_SIZE := 536870912/' "$_filogic_mk"
 
-# 【关键】前置校验：确认 sdcard 已完全移除，失败则直接终止，不浪费编译时间
-if grep -A 30 'define Device/bananapi_bpi-r4-common' "$_filogic_mk" | grep -qi 'sdcard'; then
-    echo "ERROR: Failed to remove sdcard from bananapi_bpi-r4-common" >&2
-    echo "=== Current common block content ===" >&2
-    grep -A 30 'define Device/bananapi_bpi-r4-common' "$_filogic_mk" >&2
+# 校验
+if grep -A 30 'define Device/bananapi_bpi-r4-common' "$_filogic_mk" | grep -q 'IMAGE_SIZE := 536870912'; then
+    echo "[OK] IMAGE_SIZE updated to 512MB"
+else
+    echo "ERROR: IMAGE_SIZE update failed" >&2
     exit 1
 fi
-
-echo "[OK] sdcard image disabled for all BPI-R4 variants"
-
-
-
-# ========== 优化：精准移除 BPI-R4 设备定义内的 sdcard 目标，绕过 44MB 体积限制 ==========
-# 仅在 bananapi_bpi-r4 设备定义块内操作，避免全局误删
-sed -i '/define Device\/bananapi_bpi-r4/,/endef/ { s/\bsdcard\b//g; s/  */ /g }' target/linux/mediatek/image/filogic.mk
