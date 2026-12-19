@@ -7,6 +7,7 @@ CONFIG_TARGET_mediatek_filogic_DEVICE_bananapi_bpi-r4=y
 
 # 必须开启，生成 recovery
 CONFIG_TARGET_ROOTFS_INITRAMFS=y
+# CONFIG_TARGET_mediatek_filogic_DEVICE_abt_asr3000 is not set
 
 # ---------------- NAND UBI 驱动工具 ----------------
 
