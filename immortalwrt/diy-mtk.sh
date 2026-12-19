@@ -323,14 +323,16 @@ fi
 for recipe in package/mtk/drivers/mt_wifi7/Makefile package/mtk/drivers/mt_hwifi/Makefile; do
     [ -f "$recipe" ] || { echo "Required source recipe missing: $recipe" >&2; exit 1; }
 done
-./scripts/feeds update -a
+# The workflow already fetched all feeds. Keep the local changes and only rebuild indexes.
+./scripts/feeds update -i -a
 for _luci_feed_patch in \
     "$GITHUB_WORKSPACE/patches/filogic/25.12/1004-luci-package-manager-apk-upload-untrusted-master.patch" \
     "$GITHUB_WORKSPACE/patches/filogic/25.12/1005-luci-dockerman-docker-menu.patch" \
     "$GITHUB_WORKSPACE/patches/filogic/25.12/1006-luci-argon-docker-menu-layout.patch" \
     "$GITHUB_WORKSPACE/patches/filogic/25.12/1007-luci-dhcpv4-hide-empty-identifiers.patch" \
     "$GITHUB_WORKSPACE/patches/filogic/25.12/1008-luci-package-manager-success-log.patch" \
-    "$GITHUB_WORKSPACE/patches/filogic/25.12/1009-luci-package-manager-install-local-apk.patch"; do
+    "$GITHUB_WORKSPACE/patches/filogic/25.12/1009-luci-package-manager-install-local-apk.patch" \
+    "$GITHUB_WORKSPACE/patches/feeds/luci/1032-argon-overview-poll-layout.patch"; do
     if ! git apply --reverse --check "$_luci_feed_patch" >/dev/null 2>&1; then
         git apply --check "$_luci_feed_patch"
         git apply "$_luci_feed_patch"
