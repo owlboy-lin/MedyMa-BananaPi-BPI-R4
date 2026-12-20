@@ -226,13 +226,19 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
 
 
 # ========== 放宽 sdcard 大小至 512MB（不推荐，仅备用） ==========
-_filogic_mk="target/linux/mediatek/image/filogic.mk"
+# _filogic_mk="target/linux/mediatek/image/filogic.mk"
 
-# 全局替换所有 46137344（44MB）为 536870912（512MB）
-if grep -q '46137344' "$_filogic_mk"; then
-    sed -i 's/46137344/536870912/g' "$_filogic_mk"
-    echo "[OK] sdcard size limit increased to 512MB"
-else
-    echo "WARNING: Original size constant not found, switching to full removal" >&2
-    sed -i '/sdcard\.img\.gz/d' "$_filogic_mk"
-fi
+# # 全局替换所有 46137344（44MB）为 536870912（512MB）
+# if grep -q '46137344' "$_filogic_mk"; then
+#     sed -i 's/46137344/536870912/g' "$_filogic_mk"
+#     echo "[OK] sdcard size limit increased to 512MB"
+# else
+#     echo "WARNING: Original size constant not found, switching to full removal" >&2
+#     sed -i '/sdcard\.img\.gz/d' "$_filogic_mk"
+# fi
+
+_filogic_mk="target/linux/mediatek/image/filogic.mk"
+# 在 common 块的 IMAGES 行后插入自定义大小
+sed -i '/define Device\/bananapi_bpi-r4-common/,/endef/ {
+    /IMAGES := sysupgrade.itb/a\  IMAGE_SIZE := 536870912
+}' "$_filogic_mk"
