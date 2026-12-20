@@ -163,6 +163,9 @@ if grep -q 'mkdir $(PKG_BUILD_DIR)/bin' feeds/packages/net/vpnc/Makefile 2>/dev/
     sed -i '/mkdir $(PKG_BUILD_DIR)\/bin/s/mkdir /mkdir -p /' feeds/packages/net/vpnc/Makefile
 fi
 
+# 暴力跳过所有镜像大小检查（不推荐，仅备用）
+sed -i 's/Image file.*is too big/WARNING: Size check skipped/g' include/image-common.mk
+
 ./scripts/feeds install -a
 
 ./scripts/feeds install c-ares udns
@@ -256,5 +259,3 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
 #         echo "WARNING: sdcard size modify may not take effect" >&2
 #     fi
 
-# 暴力跳过所有镜像大小检查（不推荐，仅备用）
-sed -i 's/Image file.*is too big/WARNING: Size check skipped/g' include/image-common.mk
