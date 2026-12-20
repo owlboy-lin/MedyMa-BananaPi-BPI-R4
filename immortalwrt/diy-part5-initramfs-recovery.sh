@@ -256,5 +256,8 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
 #         echo "WARNING: sdcard size modify may not take effect" >&2
 #     fi
 
-# 暴力跳过所有镜像大小检查（不推荐，仅备用）
-sed -i 's/Image file.*is too big/WARNING: Size check skipped/g' include/image-common.mk
+# # 暴力跳过所有镜像大小检查（不推荐，仅备用）
+# sed -i 's/Image file.*is too big/WARNING: Size check skipped/g' include/image-common.mk
+
+# 将 BPI-R4 的 sdcard 镜像上限调整为 512MB
+sed -i '/bananapi_bpi-r4/,/^endef/ s/IMAGE_SIZE := .*/IMAGE_SIZE := 536870912/' target/linux/mediatek/image/filogic.mk
