@@ -237,8 +237,21 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
 #     sed -i '/sdcard\.img\.gz/d' "$_filogic_mk"
 # fi
 
+# _filogic_mk="target/linux/mediatek/image/filogic.mk"
+# # 在 common 块的 IMAGES 行后插入自定义大小
+# sed -i '/define Device\/bananapi_bpi-r4-common/,/endef/ {
+#     /IMAGES := sysupgrade.itb/a\  IMAGE_SIZE := 536870912
+# }' "$_filogic_mk"
+
 _filogic_mk="target/linux/mediatek/image/filogic.mk"
-# 在 common 块的 IMAGES 行后插入自定义大小
-sed -i '/define Device\/bananapi_bpi-r4-common/,/endef/ {
-    /IMAGES := sysupgrade.itb/a\  IMAGE_SIZE := 536870912
-}' "$_filogic_mk"
+    # 将 sdcard 最终段的 pad-to 对齐上限提升至 256MB
+    sed -i '/ARTIFACT\/sdcard\.img\.gz/,/pad-to 6656k/ {
+        s/pad-to 6656k/pad-to 262144k/
+    }' "$_filogic_mk"
+
+    # 校验
+    if grep -q 'pad-to 262144k' "$_filogic_mk"; then
+        echo "[OK] sdcard size limit extended to ~256MB"
+    else
+        echo "WARNING: sdcard size modify may not take effect" >&2
+    fi
