@@ -259,5 +259,18 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
 # # 暴力跳过所有镜像大小检查（不推荐，仅备用）
 # sed -i 's/Image file.*is too big/WARNING: Size check skipped/g' include/image-common.mk
 
-# 将 BPI-R4 的 sdcard 镜像上限调整为 512MB
-sed -i '/bananapi_bpi-r4/,/^endef/ s/IMAGE_SIZE := .*/IMAGE_SIZE := 536870912/' target/linux/mediatek/image/filogic.mk
+# # 将 BPI-R4 的 sdcard 镜像上限调整为 512MB
+# sed -i '/bananapi_bpi-r4/,/^endef/ s/IMAGE_SIZE := .*/IMAGE_SIZE := 536870912/' target/linux/mediatek/image/filogic.mk
+
+# ========== 放宽 sdcard 镜像上限至 512MB（后续需要时用） ==========
+_filogic_mk="target/linux/mediatek/image/filogic.mk"
+
+# 全局替换所有 46137344（44MB）为 536870912（512MB）
+if grep -q '46137344' "$_filogic_mk"; then
+    sed -i 's/46137344/536870912/g' "$_filogic_mk"
+    echo "[OK] sdcard size limit increased to 512MB"
+else
+    # 如果找不到常量，就直接删除大小检查逻辑兜底
+    sed -i '/Image file.*is too big/d' "$_filogic_mk"
+    echo "[WARNING] Original size constant not found, size check skipped" >&2
+fi
