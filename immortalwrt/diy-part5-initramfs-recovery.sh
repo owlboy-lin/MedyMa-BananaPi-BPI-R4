@@ -79,6 +79,7 @@ rm -rf feeds/luci/applications/luci-app-argon-config
 rm -rf feeds/luci/applications/luci-app-passwall
 rm -rf feeds/luci/applications/luci-app-modemband
 rm -rf feeds/packages/net/adguardhome
+rm -rf feeds/packages/net/mosdns
 rm -rf feeds/packages/net/{xray-core,v2ray-geodata,sing-box,chinadns-ng,dns2socks,hysteria,ipt2socks,microsocks,naiveproxy,shadowsocks-libev,shadowsocks-rust,shadowsocksr-libev,simple-obfs,tcping,trojan-plus,tuic-client,v2ray-plugin,xray-plugin,geoview,shadow-tls}
 
 mkdir -p package/community
@@ -223,54 +224,3 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
     "$patch_dir/1000-luci-rpcd-getWifiStationHints-master.patch" \
     "$patch_dir/1000-luci-status-60wifi-master.patch" \
     "$patch_dir/1001-luci-wireless-combined-master.patch"
-
-
-# ========== 放宽 sdcard 大小至 512MB（不推荐，仅备用） ==========
-# _filogic_mk="target/linux/mediatek/image/filogic.mk"
-
-# # 全局替换所有 46137344（44MB）为 536870912（512MB）
-# if grep -q '46137344' "$_filogic_mk"; then
-#     sed -i 's/46137344/536870912/g' "$_filogic_mk"
-#     echo "[OK] sdcard size limit increased to 512MB"
-# else
-#     echo "WARNING: Original size constant not found, switching to full removal" >&2
-#     sed -i '/sdcard\.img\.gz/d' "$_filogic_mk"
-# fi
-
-# _filogic_mk="target/linux/mediatek/image/filogic.mk"
-# # 在 common 块的 IMAGES 行后插入自定义大小
-# sed -i '/define Device\/bananapi_bpi-r4-common/,/endef/ {
-#     /IMAGES := sysupgrade.itb/a\  IMAGE_SIZE := 536870912
-# }' "$_filogic_mk"
-
-# _filogic_mk="target/linux/mediatek/image/filogic.mk"
-#     # 将 sdcard 最终段的 pad-to 对齐上限提升至 256MB
-#     sed -i '/ARTIFACT\/sdcard\.img\.gz/,/pad-to 6656k/ {
-#         s/pad-to 6656k/pad-to 262144k/
-#     }' "$_filogic_mk"
-
-#     # 校验
-#     if grep -q 'pad-to 262144k' "$_filogic_mk"; then
-#         echo "[OK] sdcard size limit extended to ~256MB"
-#     else
-#         echo "WARNING: sdcard size modify may not take effect" >&2
-#     fi
-
-# # 暴力跳过所有镜像大小检查（不推荐，仅备用）
-# sed -i 's/Image file.*is too big/WARNING: Size check skipped/g' include/image-common.mk
-
-# # 将 BPI-R4 的 sdcard 镜像上限调整为 512MB
-# sed -i '/bananapi_bpi-r4/,/^endef/ s/IMAGE_SIZE := .*/IMAGE_SIZE := 536870912/' target/linux/mediatek/image/filogic.mk
-
-# ========== 放宽 sdcard 镜像上限至 512MB（后续需要时用） ==========
-_filogic_mk="target/linux/mediatek/image/filogic.mk"
-
-# 全局替换所有 46137344（44MB）为 536870912（512MB）
-if grep -q '46137344' "$_filogic_mk"; then
-    sed -i 's/46137344/536870912/g' "$_filogic_mk"
-    echo "[OK] sdcard size limit increased to 512MB"
-else
-    # 如果找不到常量，就直接删除大小检查逻辑兜底
-    sed -i '/Image file.*is too big/d' "$_filogic_mk"
-    echo "[WARNING] Original size constant not found, size check skipped" >&2
-fi
