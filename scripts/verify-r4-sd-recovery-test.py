@@ -7,7 +7,8 @@
   2. 不再强制 recovery ramdisk 里存在 lib/upgrade/bpi-r4-sd-recovery ——
      当前仓库没有任何步骤生成该 hook，原脚本会因此误报 missing from recovery。
   3. SD U-Boot 的 boot_recovery= 探测改为软检查（默认只告警）。
-  4. 加 --strict 可把上述软检查恢复成硬失败，等价原脚本的严格语义。
+  4. sdcard 里没有 recovery 分区时不报错（布局摘除内嵌 recovery 的情况下），只跳过嵌入比对。
+  5. 加 --strict 可把上述软检查恢复成硬失败，等价原脚本的严格语义。
 
 用法:
   verify-r4-sd-recovery-test.py <sdcard.img | sdcard.img.gz> [对应的 initramfs-recovery.itb] [--strict]
@@ -79,7 +80,6 @@ def verify_sd(card, fit):
     mib = 1024 * 1024
     with open_image(card) as sd:
         parts = read_partitions(sd)
-        require(parts.get("recovery") == (12 * mib, 44 * mib), "unexpected recovery partition")
         require(parts.get("production", (0,))[0] == 64 * mib, "unexpected production offset")
         start, end = parts["fip"]
         sd.seek(start)
@@ -88,9 +88,17 @@ def verify_sd(card, fit):
                  b"sdmmc_read_recovery && bootm $loadaddr#$bootconf#$bootconf_sd " in line
                  for line in env),
              "SD U-Boot 环境里没有 boot_recovery=... 的 SD overlay 引导项（上游/自定义 U-Boot 环境可能不同）")
+        sd.seek(parts["production"][0])
+        require(sd.read(4) == b"\xd0\x0d\xfe\xed", "production FIT magic")
+
+        rec = parts.get("recovery")
+        if rec is None:
+            soft(False, "sdcard 未内嵌 recovery 分区（布局里已摘除），跳过 recovery 区与嵌入比对")
+            return
+        require(rec == (12 * mib, 44 * mib), "unexpected recovery partition")
         size = fit.stat().st_size
         require(0 < size <= 32 * mib, "recovery FIT does not fit")
-        sd.seek(parts["recovery"][0])
+        sd.seek(rec[0])
         embedded = sd.read(size)
         require(embedded == fit.read_bytes(), "embedded recovery differs from the published FIT")
         # mmc_read_vol reads 0x100 sectors before imszb walks the FIT tree.
@@ -98,8 +106,6 @@ def verify_sd(card, fit):
         tree_size = struct.unpack_from(">I", embedded, 4)[0]
         require(40 <= tree_size <= min(size, 0x100 * 512),
                 "recovery FIT tree exceeds U-Boot's initial SD read")
-        sd.seek(parts["production"][0])
-        require(sd.read(4) == b"\xd0\x0d\xfe\xed", "production FIT magic")
 
 
 def check_cpio(blob):

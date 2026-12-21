@@ -222,3 +222,19 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
     "$patch_dir/1000-luci-rpcd-getWifiStationHints-master.patch" \
     "$patch_dir/1000-luci-status-60wifi-master.patch" \
     "$patch_dir/1001-luci-wireless-combined-master.patch"
+
+# ========== sdcard 内嵌 recovery：25.12 只给 12M-44M（32MiB）窗口 ==========
+# 本线是全功能配置（docker / samba4 / ruby / 各类代理核心 ...），initramfs-recovery.itb
+# 实测 170MiB 级，recipe 里的 check-size 44m 会删掉 sdcard 镜像并让 target/linux 构建失败。
+# 处理：摘掉 sdcard 内嵌 recovery 那一步；独立的 *-initramfs-recovery.itb 照常产出。
+# 想恢复 SD 卡本地救砖：把本线包量压到 recovery <= 32MiB，再注释掉下面这段。
+# 44M 之后紧跟 NAND bl2/fip(44M/45M)、eMMC(51M/52M)、GPT(56M)、production(64M)，
+# 这些偏移同时写死在 U-Boot 和 mt7988a-bananapi-bpi-r4-sd.dtso 里，不能靠调大 check-size 绕过。
+_filogic_mk="target/linux/mediatek/image/filogic.mk"
+
+if grep -qF 'pad-to 12M | append-image-stage initramfs-recovery.itb | check-size 44m |' "$_filogic_mk"; then
+    sed -i '/pad-to 12M | append-image-stage initramfs-recovery.itb | check-size 44m |/d' "$_filogic_mk"
+    echo '[OK] sdcard 内嵌 recovery 阶段已摘除（独立 recovery.itb 不受影响）'
+else
+    echo "[WARN] 未找到 recovery 阶段行，上游布局可能已变，请人工核对 $_filogic_mk" >&2
+fi

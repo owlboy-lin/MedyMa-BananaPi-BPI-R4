@@ -7,7 +7,7 @@
 #   *-initramfs-recovery.itb / *-squashfs-sysupgrade.itb -> 原样改名
 #
 # 用法: scripts/collect-r4-artifacts.sh [源目录] [输出目录]
-#   MAKE_RAW_IMG=0   只保留 sdcard.img.gz，不生成 8GB 的原始 img
+#   MAKE_RAW_IMG=1   额外解压出原始 sdcard.img（默认 0；8GB 级，超过 GitHub Release 单文件 2GB 上限）
 #   OUT_PREFIX=xxx   覆盖文件名前缀
 set -euo pipefail
 export LC_ALL=C
@@ -17,7 +17,7 @@ die() { printf >&2 '%s\n' "$*"; exit 1; }
 src=${1:-bin/targets/mediatek/filogic}
 dest=${2:-$src/release-bpi-r4}
 prefix_name=${OUT_PREFIX:-immortalwrt-25.12-bpi-r4}
-make_raw_img=${MAKE_RAW_IMG:-1}
+make_raw_img=${MAKE_RAW_IMG:-0}
 
 [[ -d $src ]] || die "源目录不存在: $src"
 
