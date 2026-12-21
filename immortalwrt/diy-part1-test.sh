@@ -80,6 +80,10 @@ sh "$GITHUB_WORKSPACE/scripts/fix-tuic-source.sh" || exit 1
 sh "$GITHUB_WORKSPACE/scripts/fix-helloworld-hashes.sh" || exit 1
 sh "$GITHUB_WORKSPACE/scripts/fix-helloworld-gn.sh" || exit 1
 
+rm -rf feeds/packages/lang/golang
+git clone --depth=1 https://github.com/sbwml/packages_lang_golang -b 27.x feeds/packages/lang/golang
+find ./ | grep Makefile | grep mosdns | xargs rm -f
+git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
 
 mkdir -p package/OpenClash
 pushd package/OpenClash
@@ -103,11 +107,6 @@ patch_makefile_dep \
 
 rm -rf feeds/packages/lang/golang
 git clone --depth=1 https://github.com/sbwml/packages_lang_golang -b 27.x feeds/packages/lang/golang
-
-rm -rf feeds/packages/net/mosdns
-rm -rf feeds/luci/applications/luci-app-mosdns
-rm -rf package/mosdns
-git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
 
 
 patch_dir="$GITHUB_WORKSPACE/patches/filogic/24.10"
