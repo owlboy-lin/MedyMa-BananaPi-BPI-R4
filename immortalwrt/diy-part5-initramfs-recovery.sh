@@ -168,9 +168,7 @@ fi
 
 ./scripts/feeds install c-ares udns
 
-rm -rf feeds/packages/net/mosdns
-rm -rf feeds/luci/applications/luci-app-mosdns
-rm -rf package/mosdns
+find ./ | grep Makefile | grep mosdns | xargs rm -f
 git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
 
 for f in \
