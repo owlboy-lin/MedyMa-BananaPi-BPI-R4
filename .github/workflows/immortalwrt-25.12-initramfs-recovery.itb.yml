@@ -266,6 +266,24 @@ jobs:
         echo "FIRMWARE=$PWD/artifact/firmware" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
 
+    # 仅作结构自检：失败不影响出包与发布
+    - name: Verify SD recovery layout (non-blocking)
+      if: ${{ steps.organize.outputs.status == 'success' && !cancelled() }}
+      continue-on-error: true
+      run: |
+        sudo apt-get -qq update
+        sudo apt-get -y -qq install --no-install-recommends device-tree-compiler u-boot-tools
+        card=$(ls "$FIRMWARE"/*-sdcard.img 2>/dev/null | head -n1 || true)
+        if [ -z "$card" ]; then
+          card=$(ls "$FIRMWARE"/*-sdcard.img.gz 2>/dev/null | head -n1 || true)
+        fi
+        if [ -z "$card" ]; then
+          echo '未找到 sdcard 镜像，跳过 SD 布局校验'
+          exit 0
+        fi
+        echo "校验对象: $card"
+        python3 "$GITHUB_WORKSPACE/scripts/verify-r4-sd-recovery-test.py" "$card"
+
     - name: Upload the firmware to github
       uses: actions/upload-artifact@v7.0.1
       if: steps.organize.outputs.status == 'success' && !cancelled()
