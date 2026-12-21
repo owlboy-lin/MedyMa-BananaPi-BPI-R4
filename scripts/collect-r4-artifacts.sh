@@ -9,6 +9,8 @@
 # 用法: scripts/collect-r4-artifacts.sh [源目录] [输出目录]
 #   MAKE_RAW_IMG=1   额外解压出原始 sdcard.img（默认 0；8GB 级，超过 GitHub Release 单文件 2GB 上限）
 #   OUT_PREFIX=xxx   覆盖文件名前缀
+#   STRIP_SD_RECOVERY=0  声明"本线必须把 recovery 塞进 SD 的 32MiB 窗口"，
+#                        recovery 超限直接失败；未设置或 =1 时只告警（recovery 仅作独立发布）
 set -euo pipefail
 export LC_ALL=C
 
@@ -18,6 +20,7 @@ src=${1:-bin/targets/mediatek/filogic}
 dest=${2:-$src/release-bpi-r4}
 prefix_name=${OUT_PREFIX:-immortalwrt-25.12-bpi-r4}
 make_raw_img=${MAKE_RAW_IMG:-0}
+strip_sd_recovery=${STRIP_SD_RECOVERY:-1}
 
 [[ -d $src ]] || die "源目录不存在: $src"
 
@@ -74,11 +77,18 @@ fi
 # --- 附带 manifest / 校验和 ----------------------------------------------
 cp -f -- "${manifests[0]}" "$dest/$prefix_name.manifest"
 
-# initramfs 落在 12M–44M 区间，超过 32MiB 会被 check-size 拦下，这里提前提示
+# recovery 尺寸判定：
+#   STRIP_SD_RECOVERY=0 -> 本线保留 SD 内嵌 recovery，必须 <= 32MiB（12M–44M 窗口），否则硬失败
+#   STRIP_SD_RECOVERY=1 -> 本线已摘除内嵌 recovery，itb 只作独立发布，超限仅告警
 recovery=$dest/$prefix_name-initramfs-recovery.itb
 recovery_size=$(stat -c '%s' "$recovery")
 if (( recovery_size > 32 * 1024 * 1024 )); then
-    die "initramfs-recovery.itb 已超过 32MiB（$recovery_size B），SD 恢复分区放不下"
+    if [ "$strip_sd_recovery" = 0 ]; then
+        die "initramfs-recovery.itb 已超过 32MiB（$recovery_size B），SD 恢复分区放不下；继续裁包或改 STRIP_SD_RECOVERY=1"
+    fi
+    printf '  警告: initramfs-recovery.itb %s B 超过 32MiB，本线未内嵌 recovery，仅作独立发布\n' "$recovery_size"
+else
+    printf '  recovery 尺寸 %s B <= 32MiB，可写入 SD 12M–44M 恢复窗口\n' "$recovery_size"
 fi
 
 (cd "$dest" && sha256sum -- * > SHA256SUMS)
