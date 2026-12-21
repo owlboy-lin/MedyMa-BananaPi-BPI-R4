@@ -7,6 +7,8 @@ CONFIG_TARGET_mediatek_filogic_DEVICE_bananapi_bpi-r4=y
 
 # 必须开启，生成 recovery
 CONFIG_TARGET_ROOTFS_INITRAMFS=y
+# 同时产出 squashfs-sysupgrade.itb，并让 sdcard.img 的 12M-44M 段嵌入 recovery
+CONFIG_TARGET_ROOTFS_SQUASHFS=y
 # CONFIG_TARGET_mediatek_filogic_DEVICE_abt_asr3000 is not set
 
 # ---------------- NAND UBI 驱动工具 ----------------

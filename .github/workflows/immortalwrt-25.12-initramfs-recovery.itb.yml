@@ -236,7 +236,10 @@ jobs:
 
         find ./bin/targets/ -type d -name "packages" -exec rm -rf {} +
 
-        find ./bin/targets/ -type f -exec cp {} ./artifact/firmware/ \;
+        # BPI-R4 产物统一整理成 preloader.bin / uboot.fip / gpt.bin / sdcard.img 等干净名字
+        OUT_PREFIX="immortalwrt-25.12-bpi-r4${{ env.FILE_DATE }}" \
+          bash "$GITHUB_WORKSPACE/scripts/collect-r4-artifacts.sh" \
+            ./bin/targets/mediatek/filogic ./artifact/firmware
         find ./bin/packages/ -type f -name "*.apk" -exec cp {} ./artifact/package/ \;
         find ./bin/targets/ -type f \( -name "*.buildinfo" -o -name "*.manifest" \) -exec cp {} ./artifact/buildinfo/ \;
 
@@ -256,7 +259,7 @@ jobs:
           cd - > /dev/null
         }
 
-        add_prefix ./artifact/firmware
+        # firmware 目录已由 collect-r4-artifacts.sh 自行按 OUT_PREFIX 命名，勿再套一层前缀
         add_prefix ./artifact/package
         add_prefix ./artifact/buildinfo
 
