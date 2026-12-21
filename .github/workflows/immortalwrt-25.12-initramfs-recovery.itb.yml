@@ -15,7 +15,7 @@ env:
   Firmware_Name: immortalwrt_25.12-bpi-r4-initramfs-recovery.itb
   CONFIG_FILE: immortalwrt/mediatek/defconfig-25.12-initramfs-recovery.itb
   DIY_P1_SH: immortalwrt/diy-part5-initramfs-recovery.sh
-  DIY_P2_SH: immortalwrt/diy-part6-test.sh
+  DIY_P2_SH: immortalwrt/diy-part6-initramfs-recovery.sh
   UPLOAD_BIN_DIR: false
   UPLOAD_FIRMWARE: true
   UPLOAD_BUILDINFO: true

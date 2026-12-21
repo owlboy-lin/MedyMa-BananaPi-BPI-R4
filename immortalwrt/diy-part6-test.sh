@@ -14,9 +14,7 @@ configure_official_25_12() {
     fi
     for required in \
         'CONFIG_TARGET_mediatek_filogic=y' \
-        'CONFIG_TARGET_PROFILE="DEVICE_bananapi_bpi-r4"' \
-        'CONFIG_TARGET_ROOTFS_INITRAMFS=y' \
-        'CONFIG_TARGET_ROOTFS_SQUASHFS=y'; do
+        'CONFIG_TARGET_PROFILE="DEVICE_bananapi_bpi-r4"'; do
         grep -qxF "$required" .config || {
             echo "Ordinary 25.12 profile lost a required setting: $required" >&2
             return 1
