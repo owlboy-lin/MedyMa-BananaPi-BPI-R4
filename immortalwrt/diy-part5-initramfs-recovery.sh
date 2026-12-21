@@ -232,9 +232,15 @@ bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
 # 这些偏移同时写死在 U-Boot 和 mt7988a-bananapi-bpi-r4-sd.dtso 里，不能靠调大 check-size 绕过。
 _filogic_mk="target/linux/mediatek/image/filogic.mk"
 
-if grep -qF 'pad-to 12M | append-image-stage initramfs-recovery.itb | check-size 44m |' "$_filogic_mk"; then
-    sed -i '/pad-to 12M | append-image-stage initramfs-recovery.itb | check-size 44m |/d' "$_filogic_mk"
-    echo '[OK] sdcard 内嵌 recovery 阶段已摘除（独立 recovery.itb 不受影响）'
+if [ "${STRIP_SD_RECOVERY:-0}" = 1 ]; then
+    # 全功能线：recovery 170MiB 级，塞不进 32MiB 窗口，摘掉内嵌步骤保证构建通过
+    if grep -qF 'pad-to 12M | append-image-stage initramfs-recovery.itb | check-size 44m |' "$_filogic_mk"; then
+        sed -i '/pad-to 12M | append-image-stage initramfs-recovery.itb | check-size 44m |/d' "$_filogic_mk"
+        echo '[OK] sdcard 内嵌 recovery 阶段已摘除（独立 recovery.itb 不受影响）'
+    else
+        echo "[WARN] 未找到 recovery 阶段行，上游布局可能已变，请人工核对 $_filogic_mk" >&2
+    fi
 else
-    echo "[WARN] 未找到 recovery 阶段行，上游布局可能已变，请人工核对 $_filogic_mk" >&2
+    # 瘦身线：recovery 目标 <= 32MiB，保留内嵌步骤，让 SD 卡自带 recovery 分区
+    echo '[SKIP] STRIP_SD_RECOVERY 未开启，保留 sdcard 内嵌 recovery（recovery 必须 <= 32MiB）'
 fi

@@ -24,6 +24,8 @@ env:
   TZ: Asia/Shanghai
   OPENWRT_NAME: immortalwrt
   OPENWRT_DEVICE: mediatek
+  # 全功能线 recovery 约 170MiB，超出 SD 卡 12M-44M 的 32MiB 窗口，摘除内嵌步骤
+  STRIP_SD_RECOVERY: '1'
 
 jobs:
   build:
