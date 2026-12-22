@@ -21,7 +21,7 @@ CONFIG_PACKAGE_kmod-mmc=y
 
 #-------------------自选插件---------------------
 
-CONFIG_PACKAGE_luci-app-daede=y
+# daed / luci-app-daed 暂不编入（vmlinux-btf 依赖问题未解决）
 CONFIG_PACKAGE_luci-app-passwall2=y
 CONFIG_PACKAGE_luci-app-netspeedtest=y
 # CONFIG_PACKAGE_luci-app-nikki is not set
