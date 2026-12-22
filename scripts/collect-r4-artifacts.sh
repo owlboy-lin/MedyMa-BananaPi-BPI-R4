@@ -11,6 +11,7 @@
 #   OUT_PREFIX=xxx   覆盖文件名前缀
 #   STRIP_SD_RECOVERY=0  声明"本线必须把 recovery 塞进 SD 的 32MiB 窗口"，
 #                        recovery 超限直接失败；未设置或 =1 时只告警（recovery 仅作独立发布）
+#   REQUIRE_RECOVERY=0   允许缺少 *-initramfs-recovery.itb（本线未开 INITRAMFS 时用）
 set -euo pipefail
 export LC_ALL=C
 
@@ -21,6 +22,7 @@ dest=${2:-$src/release-bpi-r4}
 prefix_name=${OUT_PREFIX:-immortalwrt-25.12-bpi-r4}
 make_raw_img=${MAKE_RAW_IMG:-0}
 strip_sd_recovery=${STRIP_SD_RECOVERY:-1}
+require_recovery=${REQUIRE_RECOVERY:-1}
 
 [[ -d $src ]] || die "源目录不存在: $src"
 
@@ -43,7 +45,17 @@ copy_artifact() { # $1=源后缀  $2=目标文件名
 }
 
 # --- 恢复 / 正式系统镜像 -------------------------------------------------
-copy_artifact initramfs-recovery.itb  "$prefix_name-initramfs-recovery.itb"
+# REQUIRE_RECOVERY=1（默认）：必须有 *-initramfs-recovery.itb，缺了直接失败
+# REQUIRE_RECOVERY=0：本线没开 CONFIG_TARGET_ROOTFS_INITRAMFS，允许缺失并跳过
+if [ "$require_recovery" = 0 ]; then
+    if [[ -s $src/$image_prefix-initramfs-recovery.itb ]]; then
+        copy_artifact initramfs-recovery.itb "$prefix_name-initramfs-recovery.itb"
+    else
+        printf '  %-46s %10s\n' "$prefix_name-initramfs-recovery.itb" '(未生成，已跳过)'
+    fi
+else
+    copy_artifact initramfs-recovery.itb "$prefix_name-initramfs-recovery.itb"
+fi
 copy_artifact squashfs-sysupgrade.itb "$prefix_name-squashfs-sysupgrade.itb"
 
 # --- eMMC 一套（preloader + fip + GPT），三者不可拆开混用 -----------------
@@ -81,14 +93,18 @@ cp -f -- "${manifests[0]}" "$dest/$prefix_name.manifest"
 #   STRIP_SD_RECOVERY=0 -> 本线保留 SD 内嵌 recovery，必须 <= 32MiB（12M–44M 窗口），否则硬失败
 #   STRIP_SD_RECOVERY=1 -> 本线已摘除内嵌 recovery，itb 只作独立发布，超限仅告警
 recovery=$dest/$prefix_name-initramfs-recovery.itb
-recovery_size=$(stat -c '%s' "$recovery")
-if (( recovery_size > 32 * 1024 * 1024 )); then
-    if [ "$strip_sd_recovery" = 0 ]; then
-        die "initramfs-recovery.itb 已超过 32MiB（$recovery_size B），SD 恢复分区放不下；继续裁包或改 STRIP_SD_RECOVERY=1"
-    fi
-    printf '  警告: initramfs-recovery.itb %s B 超过 32MiB，本线未内嵌 recovery，仅作独立发布\n' "$recovery_size"
+if [[ ! -f $recovery ]]; then
+    printf '  本线未生成 initramfs-recovery.itb（INITRAMFS 未开启），跳过 32MiB 判定\n'
 else
-    printf '  recovery 尺寸 %s B <= 32MiB，可写入 SD 12M–44M 恢复窗口\n' "$recovery_size"
+    recovery_size=$(stat -c '%s' "$recovery")
+    if (( recovery_size > 32 * 1024 * 1024 )); then
+        if [ "$strip_sd_recovery" = 0 ]; then
+            die "initramfs-recovery.itb 已超过 32MiB（$recovery_size B），SD 恢复分区放不下；继续裁包或改 STRIP_SD_RECOVERY=1"
+        fi
+        printf '  警告: initramfs-recovery.itb %s B 超过 32MiB，本线未内嵌 recovery，仅作独立发布\n' "$recovery_size"
+    else
+        printf '  recovery 尺寸 %s B <= 32MiB，可写入 SD 12M–44M 恢复窗口\n' "$recovery_size"
+    fi
 fi
 
 (cd "$dest" && sha256sum -- * > SHA256SUMS)
