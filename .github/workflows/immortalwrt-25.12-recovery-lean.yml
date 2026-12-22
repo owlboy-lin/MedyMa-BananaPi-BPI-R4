@@ -24,8 +24,8 @@ env:
   TZ: Asia/Shanghai
   OPENWRT_NAME: immortalwrt
   OPENWRT_DEVICE: mediatek
-  # 体检阶段：先取 STRIP=1 让构建跑完并产出体积数据，裁到 <=32MiB 后改回 '0'
-  STRIP_SD_RECOVERY: '1'
+  # 已裁到 32MiB 以内，回到内嵌模式：SD 卡自带 recovery 分区
+  STRIP_SD_RECOVERY: '0'
 
 jobs:
   build:

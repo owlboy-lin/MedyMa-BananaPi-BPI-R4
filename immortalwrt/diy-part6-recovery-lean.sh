@@ -17,8 +17,7 @@ configure_recovery_lean() {
         'CONFIG_TARGET_mediatek_filogic=y' \
         'CONFIG_TARGET_PROFILE="DEVICE_bananapi_bpi-r4"' \
         'CONFIG_TARGET_ROOTFS_INITRAMFS=y' \
-        'CONFIG_TARGET_ROOTFS_SQUASHFS=y' \
-        'CONFIG_PACKAGE_kmod-mt7996e=y'; do
+        'CONFIG_TARGET_ROOTFS_SQUASHFS=y'; do
         grep -qxF "$required" .config || {
             echo "recovery-lean lost a required setting: $required" >&2
             return 1
@@ -37,6 +36,8 @@ configure_recovery_lean() {
         'CONFIG_PACKAGE_sing-box' \
         'CONFIG_PACKAGE_mihomo' \
         'CONFIG_PACKAGE_modemmanager' \
+        'CONFIG_PACKAGE_frpc' \
+        'CONFIG_PACKAGE_yq' \
         'CONFIG_PACKAGE_netdata'; do
         if grep -qxF "${forbidden}=y" .config; then
             echo "recovery-lean picked up a heavyweight package: ${forbidden}=y" >&2
