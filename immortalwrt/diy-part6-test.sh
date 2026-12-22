@@ -3,8 +3,18 @@
 set -e
 
 configure_official_25_12() {
-    local selected_device required
+    local selected_device required bad_lines
     [ -r .config ] || { echo 'Missing ordinary 25.12 .config' >&2; return 1; }
+
+    # defconfig 里若出现缺 '#' 的 "is not set" 之类非法行，make 只会报
+    # "*** missing separator" 且不给行号，这里先做语法预检并打印准确行号
+    bad_lines="$(awk '{sub(/\r$/,"")} NF && !/^#/ && !/^CONFIG_[A-Za-z0-9_.-]+=/ {printf "  %d: %s\n", NR, $0}' .config)"
+    if [ -n "$bad_lines" ]; then
+        echo 'defconfig 存在 make 无法解析的行（只允许 "CONFIG_X=..." 或 "# ..."）：' >&2
+        printf '%s\n' "$bad_lines" >&2
+        return 1
+    fi
+
     make defconfig
 
     selected_device="$(sed -n '/^CONFIG_TARGET_.*_DEVICE_.*=y$/p' .config)"

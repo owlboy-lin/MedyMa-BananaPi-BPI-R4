@@ -20,7 +20,8 @@ env:
   UPLOAD_FIRMWARE: true
   UPLOAD_BUILDINFO: true
   UPLOAD_PACKAGE: true
-  UPLOAD_RELEASE: true
+  # 与主线共用 release tag，验证阶段先不发 Release，避免产物混进主线发版
+  UPLOAD_RELEASE: 'false'
   TZ: Asia/Shanghai
   OPENWRT_NAME: immortalwrt
   OPENWRT_DEVICE: mediatek
