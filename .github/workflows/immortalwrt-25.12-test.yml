@@ -126,6 +126,29 @@ jobs:
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
 
+    # 单独编 daed：make 会自动先构建依赖。失败即停并把完整错误打在
+    # 这一步，避免 -j world 并行时 stderr 被冲散、只剩一句 failed to build。
+    - name: Pre-build luci-app-daed (fail fast)
+      if: ${{ !cancelled() }}
+      run: |
+        cd openwrt
+        set -o pipefail
+        make -j1 V=s package/community/luci-app-daed/daed/compile 2>&1 | tail -n 300
+    # 兜底：daed 失败时把 build_dir 里的日志捞出来，省得只看到一句 failed to build
+    - name: Dump daed build logs on failure
+      if: ${{ failure() && !cancelled() }}
+      continue-on-error: true
+      run: |
+        cd openwrt
+        for d in build_dir/target-*/daed-*; do
+          [ -d "$d" ] || continue
+          echo "=== $d"
+          ls -la "$d" | head -n 40
+          find "$d" -maxdepth 3 -type f \( -name "*.log" -o -name "config.log" -o -name "*.out" \) -print 2>/dev/null | while read -r f; do
+            echo "--- $f"
+            tail -n 80 "$f"
+          done
+        done
     - name: Compile the firmware
       id: compile
       run: |
