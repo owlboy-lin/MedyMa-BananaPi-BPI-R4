@@ -90,6 +90,7 @@ git clone --depth=1 -b main https://github.com/Openwrt-Passwall/openwrt-passwall
 git clone --depth=1 -b main https://github.com/Openwrt-Passwall/openwrt-passwall2.git
 git clone --depth=1 -b master https://github.com/muink/luci-app-netspeedtest.git
 git clone --depth=1 https://github.com/nikkinikki-org/OpenWrt-nikki
+git clone --depth=1 https://github.com/nikkinikki-org/OpenWrt-momo
 git clone --depth=1 https://github.com/1522042029/luci-app-socat
 git clone --depth=1 https://github.com/jerrykuku/luci-theme-argon
 merge_package https://github.com/MedyMa/luci-app luci-app/Luci-app/luci-app-fan
