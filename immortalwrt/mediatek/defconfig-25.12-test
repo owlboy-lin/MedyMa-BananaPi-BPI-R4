@@ -19,6 +19,9 @@ CONFIG_PACKAGE_ubi-utils=y
 CONFIG_PACKAGE_kmod-mmc=y
 
 #----------------------------------------------------
+# recovery 只走有线（4×2.5G + 10G SFP），无线栈整套不进救砖镜像
+# CONFIG_PACKAGE_kmod-cfg80211 is not set
+# CONFIG_PACKAGE_kmod-mac80211 is not set
 
 CONFIG_DEVEL=y
 CONFIG_CCACHE=y
@@ -107,18 +110,18 @@ CONFIG_PACKAGE_cloudflared=y
 CONFIG_PACKAGE_containerd=y
 CONFIG_PACKAGE_cpufreq=y
 CONFIG_PACKAGE_curl=y
-CONFIG_PACKAGE_ddns-scripts-services is not set
-CONFIG_PACKAGE_ddnsto is not set
+# CONFIG_PACKAGE_ddns-scripts-services is not set
+# CONFIG_PACKAGE_ddnsto is not set
 CONFIG_PACKAGE_dnsmasq-full=y
-CONFIG_PACKAGE_docker is not set
-CONFIG_PACKAGE_docker-compose is not set
-CONFIG_PACKAGE_dockerd is not set
+# CONFIG_PACKAGE_docker is not set
+# CONFIG_PACKAGE_docker-compose is not set
+# CONFIG_PACKAGE_dockerd is not set
 CONFIG_PACKAGE_fibocom-dial=y
-CONFIG_PACKAGE_frpc is not set
+# CONFIG_PACKAGE_frpc is not set
 CONFIG_PACKAGE_geoview=y
-CONFIG_PACKAGE_haproxy= is not set
-CONFIG_PACKAGE_htop=y
-CONFIG_PACKAGE_hysteria=y
+# CONFIG_PACKAGE_haproxy is not set
+# CONFIG_PACKAGE_htop is not set
+# CONFIG_PACKAGE_hysteria is not set
 CONFIG_PACKAGE_ip-full=y
 CONFIG_PACKAGE_ipset=y
 CONFIG_PACKAGE_iputils-arping=y
@@ -126,13 +129,14 @@ CONFIG_PACKAGE_jq=y
 CONFIG_PACKAGE_jsonfilter=y
 CONFIG_PACKAGE_kmod-dummy=y
 CONFIG_PACKAGE_kmod-inet-diag=y
-CONFIG_PACKAGE_kmod-mt76-connac=y
-CONFIG_PACKAGE_kmod-mt76-core=y
-CONFIG_PACKAGE_kmod-mt7990-firmware=y
-CONFIG_PACKAGE_kmod-mt7996-233-firmware=y
-CONFIG_PACKAGE_kmod-mt7996-firmware=y
-CONFIG_PACKAGE_kmod-mt7996-firmware-common=y
-CONFIG_PACKAGE_kmod-mt7996e=y
+# CONFIG_PACKAGE_kmod-mt76-connac is not set
+# CONFIG_PACKAGE_kmod-mt76-core is not set
+# BPI-R4 的 BE14 模组是 MT7996+MT7976+MT7975，不带 MT7990；233 批次变体也只在特定批次模组上用
+# CONFIG_PACKAGE_kmod-mt7990-firmware is not set
+# CONFIG_PACKAGE_kmod-mt7996-233-firmware is not set
+# CONFIG_PACKAGE_kmod-mt7996-firmware is not set
+# CONFIG_PACKAGE_kmod-mt7996-firmware-common is not set
+# CONFIG_PACKAGE_kmod-mt7996e is not set
 CONFIG_PACKAGE_kmod-nft-socket=y
 CONFIG_PACKAGE_kmod-nft-tproxy=y
 CONFIG_PACKAGE_kmod-tun=y
@@ -142,21 +146,21 @@ CONFIG_PACKAGE_libopenssl=y
 CONFIG_PACKAGE_libpthread=y
 CONFIG_PACKAGE_libreadline=y
 CONFIG_PACKAGE_librt=y
-CONFIG_PACKAGE_meig-cm=y
-CONFIG_PACKAGE_mihomo=y
-CONFIG_PACKAGE_miniupnpd-nftables=y
+# CONFIG_PACKAGE_meig-cm is not set
+# CONFIG_PACKAGE_mihomo is not set
+# CONFIG_PACKAGE_miniupnpd-nftables is not set
 CONFIG_PACKAGE_modemband=y
 CONFIG_PACKAGE_modemmanager=y
 CONFIG_PACKAGE_mosdns=y
-CONFIG_PACKAGE_naiveproxy=y
+# CONFIG_PACKAGE_naiveproxy is not set
 CONFIG_PACKAGE_netdata=y
-CONFIG_PACKAGE_nikki is not set
-CONFIG_PACKAGE_nlbwmon is not set
+# CONFIG_PACKAGE_nikki is not set
+# CONFIG_PACKAGE_nlbwmon is not set
 CONFIG_PACKAGE_openssl-util=y
 CONFIG_PACKAGE_p910nd=y
 CONFIG_PACKAGE_quectel-cm=y
 CONFIG_PACKAGE_rpcd-mod-ucode=y
-CONFIG_PACKAGE_runc=y
+# CONFIG_PACKAGE_runc is not set
 CONFIG_PACKAGE_ruby=y
 CONFIG_PACKAGE_ruby-yaml=y
 CONFIG_PACKAGE_shadowsocks-libev-config=y
@@ -177,11 +181,11 @@ CONFIG_SING_BOX_BUILD_QUIC=y
 CONFIG_SING_BOX_BUILD_REALITY_SERVER=y
 CONFIG_SING_BOX_BUILD_UTLS=y
 CONFIG_SING_BOX_BUILD_WIREGUARD=y
-CONFIG_PACKAGE_smartdns=y
+# CONFIG_PACKAGE_smartdns is not set
 CONFIG_PACKAGE_sms-tool=y
-CONFIG_PACKAGE_softethervpn5-bridge=y
-CONFIG_PACKAGE_softethervpn5-client=y
-CONFIG_PACKAGE_softethervpn5-server=y
+# CONFIG_PACKAGE_softethervpn5-bridge is not set
+# CONFIG_PACKAGE_softethervpn5-client is not set
+# CONFIG_PACKAGE_softethervpn5-server is not set
 CONFIG_PACKAGE_sqm-scripts=y
 CONFIG_PACKAGE_tcping=y
 CONFIG_PACKAGE_tar=y
@@ -329,8 +333,8 @@ CONFIG_PACKAGE_shadowsocksr-libev-ssr-local=y
 CONFIG_PACKAGE_shadowsocksr-libev-ssr-redir=y
 CONFIG_PACKAGE_shadowsocksr-libev-ssr-server=n
 
-CONFIG_PACKAGE_samba4-libs=y
-CONFIG_PACKAGE_samba4-server=y
+# CONFIG_PACKAGE_samba4-libs is not set
+# CONFIG_PACKAGE_samba4-server is not set
 CONFIG_SAMBA4_SERVER_AVAHI=y
 CONFIG_SAMBA4_SERVER_NETBIOS=y
 CONFIG_SAMBA4_SERVER_VFS=y
