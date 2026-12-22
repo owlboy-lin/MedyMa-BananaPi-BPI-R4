@@ -18,6 +18,7 @@
 
 import gzip
 import hashlib
+import lzma
 import stat
 import struct
 import subprocess
@@ -150,6 +151,33 @@ def check_cpio(blob):
         require(entries[name][0] & 0o111, f"{name} is not executable")
 
 
+def decompress_ramdisk(blob):
+    """按 magic 自适应解压 initrd：gzip / xz / lzma / zstd / 裸 cpio。
+
+    lean 线是 XZ，全功能线是 uncompressed，不同 DTS/构建选项下还会出现
+    zstd 或 .lzma，硬编码 gzip 会在全功能线的 175MB FIT 上直接抛
+    BadGzipFile。
+    """
+    if blob[:6] == b"070701" or blob[:6] == b"070702":
+        return blob
+    if blob[:2] == b"\x1f\x8b":
+        return gzip.decompress(blob)
+    if blob[:6] == b"\xfd7zXZ\x00":
+        return lzma.decompress(blob)
+    if blob[:3] == b"\x5d\x00\x00":
+        return lzma.decompress(blob, format=lzma.FORMAT_ALONE)
+    if blob[:4] == b"\x28\xb5\x2f\xfd":
+        try:
+            from compression import zstd  # Python 3.14+
+            return zstd.decompress(blob)
+        except ImportError:
+            out = subprocess.run(["zstd", "-dc"], input=blob, check=True,
+                                 stdout=subprocess.PIPE).stdout
+            return out
+    require(False, f"unknown ramdisk compression, magic {blob[:6]!r}")
+    return None
+
+
 def fdt(*args):
     return subprocess.check_output(["fdtget", *args], text=True).strip()
 
@@ -179,7 +207,7 @@ def verify_fit(fit, work):
     combined = work / "combined.dtb"
     subprocess.run(["fdtoverlay", "-i", work / "fdt", "-o", combined, work / "sd.dtbo"], check=True)
     require(int(fdt("-t", "x", combined, "/chosen", "rootdisk-sd"), 16) > 0, "missing SD rootdisk")
-    check_cpio(gzip.decompress((work / "ramdisk").read_bytes()))
+    check_cpio(decompress_ramdisk((work / "ramdisk").read_bytes()))
 
 
 def resolve_fit(card, explicit):
