@@ -15,14 +15,6 @@ configure_official_25_12() {
         return 1
     fi
 
-    # 25.12 源码树没有 vmlinux-btf 包，daed 的条件依赖会报
-    # "has a dependency on 'vmlinux-btf', which does not exist"。
-    # 用仓库里的轻量实现补上：只从本次构建的内核抽 .BTF，不重编内核。
-    if [ ! -f package/kernel/vmlinux-btf/Makefile ]; then
-        mkdir -p package/kernel/vmlinux-btf
-        cp -f "$GITHUB_WORKSPACE/immortalwrt/packages/vmlinux-btf/Makefile" \
-            package/kernel/vmlinux-btf/Makefile || return 1
-    fi
     make defconfig
 
     selected_device="$(sed -n '/^CONFIG_TARGET_.*_DEVICE_.*=y$/p' .config)"
@@ -30,7 +22,7 @@ configure_official_25_12() {
         echo "Ordinary 25.12 must select only BPI-R4; resolved devices: $selected_device" >&2
         return 1
     fi
-    # luci-app-daed 依赖 vmlinux-btf：内核 BTF 必须真的开启，否则 daed 编译失败
+    # 只锁定目标与 profile；daed 已从本线移除，不再要求内核 BTF
     for required in \
         'CONFIG_TARGET_mediatek_filogic=y' \
         'CONFIG_TARGET_PROFILE="DEVICE_bananapi_bpi-r4"'; do
