@@ -96,6 +96,12 @@ def verify_sd(card, fit):
             soft(False, "sdcard 未内嵌 recovery 分区（布局里已摘除），跳过 recovery 区与嵌入比对")
             return
         require(rec == (12 * mib, 44 * mib), "unexpected recovery partition")
+        # GPT 里的 recovery 分区由设备定义固定生成，摘掉内嵌步骤后分区仍在、只是内容为空。
+        # 因此必须看分区首字节，而不能只看分区是否存在。
+        sd.seek(rec[0])
+        if sd.read(4) != b"\xd0\x0d\xfe\xed":
+            soft(False, "sdcard 的 recovery 分区未写入 FIT（本线未内嵌 recovery），跳过嵌入比对")
+            return
         size = fit.stat().st_size
         require(0 < size <= 32 * mib, "recovery FIT does not fit")
         sd.seek(rec[0])
