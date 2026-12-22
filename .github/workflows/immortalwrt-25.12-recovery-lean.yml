@@ -24,8 +24,8 @@ env:
   TZ: Asia/Shanghai
   OPENWRT_NAME: immortalwrt
   OPENWRT_DEVICE: mediatek
-  # 瘦身线目标：recovery <= 32MiB，保留 sdcard 内嵌 recovery 分区
-  STRIP_SD_RECOVERY: '0'
+  # 体检阶段：先取 STRIP=1 让构建跑完并产出体积数据，裁到 <=32MiB 后改回 '0'
+  STRIP_SD_RECOVERY: '1'
 
 jobs:
   build:
@@ -307,6 +307,21 @@ jobs:
           exit 1
         fi
         echo 'recovery 尺寸达标：可以把 STRIP_SD_RECOVERY 改回 0，让 SD 卡自带 recovery 分区'
+
+    # 体积体检：拆出 FIT 里的 ramdisk，列出最大文件与目录，作为下一轮裁包的依据
+    - name: Recovery size breakdown (non-blocking)
+      if: ${{ steps.organize.outputs.status == 'success' && !cancelled() }}
+      continue-on-error: true
+      run: |
+        command -v dumpimage >/dev/null || sudo apt-get install -y --no-install-recommends u-boot-tools cpio
+        itb=$(ls "$FIRMWARE"/*-initramfs-recovery.itb 2>/dev/null | head -n1 || true)
+        if [ -z "$itb" ]; then
+          echo '::error::未找到 initramfs-recovery.itb'
+          exit 1
+        fi
+        report=$(mktemp)
+        bash "$GITHUB_WORKSPACE/scripts/inspect-r4-initramfs.sh" "$itb" | tee "$report"
+        { echo '### recovery 体积构成'; echo '```'; cat "$report"; echo '```'; } >> $GITHUB_STEP_SUMMARY
 
     - name: Upload the firmware to github
       uses: actions/upload-artifact@v7.0.1
