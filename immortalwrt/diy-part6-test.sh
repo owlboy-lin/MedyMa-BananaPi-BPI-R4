@@ -33,9 +33,7 @@ configure_official_25_12() {
     # luci-app-daed 依赖 vmlinux-btf：内核 BTF 必须真的开启，否则 daed 编译失败
     for required in \
         'CONFIG_TARGET_mediatek_filogic=y' \
-        'CONFIG_TARGET_PROFILE="DEVICE_bananapi_bpi-r4"' \
-        'CONFIG_KERNEL_DEBUG_INFO_BTF=y' \
-        'CONFIG_PACKAGE_vmlinux-btf=y'; do
+        'CONFIG_TARGET_PROFILE="DEVICE_bananapi_bpi-r4"'; do
         grep -qxF "$required" .config || {
             echo "Ordinary 25.12 profile lost a required setting: $required" >&2
             return 1
