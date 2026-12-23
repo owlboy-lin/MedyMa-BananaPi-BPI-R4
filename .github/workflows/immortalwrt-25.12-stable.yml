@@ -262,6 +262,8 @@ jobs:
         add_prefix ./artifact/package
         add_prefix ./artifact/buildinfo
 
+        cd ./artifact/firmware
+        rm -rf packages *mt798* *.config *.buildinfo *.json
         echo "FIRMWARE=$PWD/artifact/firmware" >> $GITHUB_ENV
         echo "status=success" >> $GITHUB_OUTPUT
 
