@@ -235,11 +235,11 @@ jobs:
 
 
     - name: Upload the firmware to github
-      uses: actions/upload-artifact@v7.0.1
+      uses: actions/upload-artifact@v7.0.2
       if: steps.organize.outputs.status == 'success' && !cancelled()
       with:
         name: ${{ env.Firmware_Name }}_${{ env.FILE_DATE }}_${{ env.OPENWRT_DEVICE }}_${{ env.REPO_BRANCH }}
-        path: ${{ env.FIRMWARE }}
+        path: openwrt/artifact/firmware/
 
     - name: 上传配置文件
       if: steps.organize.outputs.status == 'success' && env.UPLOAD_BUILDINFO == 'true' && !cancelled()
