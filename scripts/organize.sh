@@ -30,6 +30,12 @@ esac
 # firmware 里要丢掉的零碎产物，可用 DROP_PATTERNS 覆盖（多个用空格分隔）
 DROP_PATTERNS="${DROP_PATTERNS:-*mt798* backports-* .config}"
 
+# COLLECT_R4=1：不再直接 cp，改用 scripts/collect-r4-artifacts.sh 整理成干净文件名，
+# 必须同时给出 OUT_PREFIX。这时 firmware 里的文件名已经带前缀，需配 PREFIX_FIRMWARE=0。
+COLLECT_R4="${COLLECT_R4:-0}"
+PREFIX_FIRMWARE="${PREFIX_FIRMWARE:-1}"
+CHECKSUM_NAME="${CHECKSUM_NAME:-sha256sums}"
+
 ROOT="$PWD"
 if [ ! -d bin/targets ]; then
   echo "找不到 bin/targets：请在 openwrt 源码根目录执行" >&2
@@ -45,7 +51,16 @@ log "清理 bin/targets 下的 packages 目录"
 find bin/targets -type d -name packages -prune -exec rm -rf {} + 2>/dev/null || true
 
 log "拷贝产物到 artifact/"
-find bin/targets -type f -exec cp -f {} artifact/firmware/ \;
+if [ "$COLLECT_R4" = "1" ]; then
+  : "${OUT_PREFIX:?COLLECT_R4=1 时必须给出 OUT_PREFIX}"
+  COLLECT_SCRIPT="${COLLECT_SCRIPT:-${GITHUB_WORKSPACE:+$GITHUB_WORKSPACE/scripts/collect-r4-artifacts.sh}}"
+  COLLECT_SCRIPT="${COLLECT_SCRIPT:-../scripts/collect-r4-artifacts.sh}"
+  [ -f "$COLLECT_SCRIPT" ] || { echo "找不到 $COLLECT_SCRIPT" >&2; exit 1; }
+  MAKE_RAW_IMG="${MAKE_RAW_IMG:-0}" OUT_PREFIX="$OUT_PREFIX" \
+    bash "$COLLECT_SCRIPT" ./bin/targets/mediatek/filogic ./artifact/firmware
+else
+  find bin/targets -type f -exec cp -f {} artifact/firmware/ \;
+fi
 if [ -d bin/packages ]; then
   find bin/packages -type f -name '*.apk' -exec cp -f {} artifact/package/ \; || true
 fi
@@ -85,23 +100,27 @@ prefix_dir() {
   done
 }
 
-log "加前缀：firmware"
-prefix_dir artifact/firmware
+if [ "$PREFIX_FIRMWARE" = "1" ]; then
+  log "加前缀：firmware"
+  prefix_dir artifact/firmware
+else
+  log "跳过 firmware 加前缀（文件名由 collect-r4-artifacts.sh 的 OUT_PREFIX 决定）"
+fi
 log "加前缀：package"
 prefix_dir artifact/package
 log "加前缀：buildinfo"
 prefix_dir artifact/buildinfo
 
-log "重算 sha256sums"
+log "重算校验文件 $CHECKSUM_NAME"
 cd artifact/firmware
-rm -f sha256sums
-find . -maxdepth 1 -type f ! -name sha256sums -printf '%f\n' \
+rm -f sha256sums SHA256SUMS
+find . -maxdepth 1 -type f ! -name sha256sums ! -name SHA256SUMS -printf '%f\n' \
   | LC_ALL=C sort \
   | while IFS= read -r f; do
       sha256sum "$f" | awk '{ h = $1; $1 = ""; sub(/^ +/, ""); printf "%s *%s\n", h, $0 }'
-    done > sha256sums
-FW_COUNT=$(grep -c . sha256sums 2>/dev/null || echo 0)
-printf '    sha256sums 共 %s 条\n' "$FW_COUNT"
+    done > "$CHECKSUM_NAME"
+FW_COUNT=$(grep -c . "$CHECKSUM_NAME" 2>/dev/null || echo 0)
+printf '    %s 共 %s 条\n' "$CHECKSUM_NAME" "$FW_COUNT"
 FW_ABS="$PWD"
 cd "$ROOT"
 

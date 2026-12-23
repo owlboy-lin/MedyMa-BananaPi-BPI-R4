@@ -231,45 +231,16 @@ jobs:
     - name: Organize and Rename Files
       id: organize
       if: ${{ steps.compile.outputs.status == 'success' && env.UPLOAD_FIRMWARE == 'true' && !cancelled() }}
-      run: |
-        cd openwrt
-        mkdir -p ./artifact/firmware
-        mkdir -p ./artifact/package
-        mkdir -p ./artifact/buildinfo
-
-        find ./bin/targets/ -type d -name "packages" -exec rm -rf {} +
-
-        # BPI-R4 产物统一整理成 preloader.bin / uboot.fip / gpt.bin / sdcard.img.gz 等干净名字
+      env:
+        # BPI-R4 产物统一整理成 preloader.bin / uboot.fip / gpt.bin / sdcard.img.gz 等干净名字；
         # 8GB 级原始 img 超出 GitHub Release 单文件 2GB 上限，默认只保留 .gz
-        MAKE_RAW_IMG=0 \
-          OUT_PREFIX="immortalwrt-25.12-bpi-r4${{ env.FILE_DATE }}" \
-          bash "$GITHUB_WORKSPACE/scripts/collect-r4-artifacts.sh" \
-            ./bin/targets/mediatek/filogic ./artifact/firmware
-        find ./bin/packages/ -type f -name "*.apk" -exec cp {} ./artifact/package/ \;
-        find ./bin/targets/ -type f \( -name "*.buildinfo" -o -name "*.manifest" \) -exec cp {} ./artifact/buildinfo/ \;
-
-        cp -f ./.config ./artifact/buildinfo/${{ env.Firmware_Name }}.info
-        cp -f ./.config ./artifact/firmware/${{ env.Firmware_Name }}.info
-        cp -f ./feeds.conf.default ./artifact/buildinfo/
-
-        add_prefix() {
-          local dir="$1"
-          cd "$dir"
-          for f in *; do
-            if [ -f "$f" ]; then
-              newname="${{ env.Firmware_Name }}_${{ env.FILE_DATE }}_$f"
-              mv -n "$f" "$newname"
-            fi
-          done
-          cd - > /dev/null
-        }
-
-        # firmware 目录已由 collect-r4-artifacts.sh 自行按 OUT_PREFIX 命名，勿再套一层前缀
-        add_prefix ./artifact/package
-        add_prefix ./artifact/buildinfo
-
-        echo "FIRMWARE=$PWD/artifact/firmware" >> $GITHUB_ENV
-        echo "status=success" >> $GITHUB_OUTPUT
+        COLLECT_R4: '1'
+        MAKE_RAW_IMG: '0'
+        OUT_PREFIX: "immortalwrt-25.12-bpi-r4${{ env.FILE_DATE }}"
+        PREFIX_FIRMWARE: '0'     # 文件名已由 OUT_PREFIX 决定，勿再套一层前缀
+        CHECKSUM_NAME: SHA256SUMS
+      working-directory: ./openwrt
+      run: bash "$GITHUB_WORKSPACE/scripts/organize.sh"
 
     # 仅作结构自检：失败不影响出包与发布
     - name: Verify SD recovery layout (non-blocking)
