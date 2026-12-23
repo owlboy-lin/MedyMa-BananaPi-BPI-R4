@@ -265,7 +265,7 @@ jobs:
       if: steps.organize.outputs.status == 'success' && !cancelled()
       with:
         name: ${{ env.Firmware_Name }}_${{ env.FILE_DATE }}_${{ env.OPENWRT_DEVICE }}_${{ env.REPO_BRANCH }}
-        path: ${{ env.FIRMWARE }}
+        path: openwrt/artifact/firmware/
 
     - name: Generate release tags
       id: tag
