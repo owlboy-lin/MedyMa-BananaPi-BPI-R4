@@ -245,14 +245,14 @@ jobs:
       if: steps.organize.outputs.status == 'success' && env.UPLOAD_BUILDINFO == 'true' && !cancelled()
       uses: actions/upload-artifact@v7.0.2
       with:
-        name: ${{ inputs.platform }}_${{ env.FILE_DATE }}_immortalwrt_${{ inputs.branch }}_buildinfo
+        name: ${{ env.Firmware_Name }}_${{ env.FILE_DATE }}_immortalwrt_${{ inputs.branch }}_buildinfo
         path: openwrt/artifact/buildinfo/
 
     - name: 上传插件
       if: steps.organize.outputs.status == 'success' && env.UPLOAD_PACKAGE == 'true' && !cancelled()
       uses: actions/upload-artifact@v7.0.2
       with:
-        name: ${{ inputs.platform }}_${{ env.FILE_DATE }}_immortalwrt_${{ inputs.branch }}_package
+        name: ${{ env.Firmware_Name }}_${{ env.FILE_DATE }}_immortalwrt_${{ inputs.branch }}_package
         path: openwrt/artifact/package/
  
     
@@ -260,7 +260,7 @@ jobs:
       id: tag
       if: steps.compile.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
-        echo "release_tag=${{ env.date1 }}-${{ env.OPENWRT_NAME }}_${{ env.REPO_BRANCH }}-test" >> $GITHUB_OUTPUT
+        echo "release_tag=${{ env.date1 }}-${{ env.Firmware_Name }}-${{ env.OPENWRT_NAME }}_${{ env.REPO_BRANCH }}-stable" >> $GITHUB_OUTPUT
         printf "Source: %s/commit/%s\n" "$REPO_URL" "$SOURCE_SHA" > release.txt
         echo "📥 固件下载" >> release.txt
         echo "status=success" >> $GITHUB_OUTPUT
