@@ -31,7 +31,7 @@ configure_wifi7() {
             echo 'The selected source does not provide mtwifi-scripts' >&2
             exit 1
         }
-        for package in be14-ucg luci-app-unifi luci-i18n-unifi-zh-cn mtwifi-dot1x mtwifi-cfg wifi-scripts luci-app-mtwifi-cfg \
+        for package in be14-ucg be14-ucg-gateway luci-app-unifi luci-i18n-unifi-zh-cn mtwifi-dot1x mtwifi-cfg wifi-scripts luci-app-mtwifi-cfg \
             luci-i18n-mtwifi-cfg-zh-cn; do
             symbol="CONFIG_PACKAGE_${package}"
             sed -i "/^${symbol}=/d; /^# ${symbol} is not set$/d" "$cfg"
@@ -63,7 +63,7 @@ verify_ucode_wifi7() {
             return 1
         }
     done
-    for symbol in CONFIG_PACKAGE_be14-ucg CONFIG_PACKAGE_luci-app-unifi CONFIG_PACKAGE_luci-i18n-unifi-zh-cn \
+    for symbol in CONFIG_PACKAGE_be14-ucg CONFIG_PACKAGE_be14-ucg-gateway CONFIG_PACKAGE_luci-app-unifi CONFIG_PACKAGE_luci-i18n-unifi-zh-cn \
         CONFIG_PACKAGE_mtwifi-dot1x CONFIG_PACKAGE_mtwifi-cfg CONFIG_PACKAGE_wifi-scripts \
         CONFIG_PACKAGE_luci-app-mtwifi-cfg CONFIG_PACKAGE_luci-i18n-mtwifi-cfg-zh-cn \
         CONFIG_PACKAGE_wifi-profile CONFIG_PACKAGE_wifi-script \
@@ -76,13 +76,56 @@ verify_ucode_wifi7() {
     echo '[DIY] verified: vendor OSAL/cfg80211, shared wpad and ucode management'
 }
 
+# Check the resolved BPI-R4 router image. The exclusive copy firmware
+# and the separate HWIFI NPU owner must not take over WED on this image.
+verify_r4_acceleration() {
+    local cfg="$1" symbol
+    grep -qx 'CONFIG_TARGET_mediatek_filogic_a73_DEVICE_bananapi_bpi-r4=y' "$cfg" || return 0
+    for symbol in CONFIG_PACKAGE_kmod-pce CONFIG_PACKAGE_kmod-pce-autoload \
+        CONFIG_PACKAGE_kmod-npu CONFIG_PACKAGE_kmod-npu-autoload \
+        CONFIG_PACKAGE_kmod-npu-nf_hnat-autoload CONFIG_PACKAGE_npu-rebb-fw \
+        CONFIG_MTK_NPU_24_10_TUNNEL_BACKEND CONFIG_MTK_NPU_REBB_SUPPORT CONFIG_MTK_NPU_HNAT \
+        CONFIG_PACKAGE_kmod-warp CONFIG_MTK_HWIFI_WED_SUPPORT CONFIG_WED_HW_RRO_SUPPORT \
+        CONFIG_MTK_WIFI7_WLAN_HOOK CONFIG_MTK_WIFI7_FAST_NAT_SUPPORT; do
+        grep -Fxq "${symbol}=y" "$cfg" || {
+            echo "Missing R4 acceleration dependency: $symbol" >&2
+            return 1
+        }
+    done
+    grep -Fxq 'CONFIG_WARP_VERSION="3"' "$cfg" &&
+        grep -Fxq 'CONFIG_WARP_CHIPSET="mt7988"' "$cfg" &&
+        grep -Eq '^CONFIG_MTK_WIFI7_WHNAT_SUPPORT=[ym]$' "$cfg" || {
+            echo 'R4 requires MT7988 WARP V3 with Wi-Fi HNAT' >&2
+            return 1
+        }
+    for symbol in CONFIG_KERNEL_MTK_WDMA_SHADOW CONFIG_PACKAGE_kmod-npu-unicast \
+        CONFIG_EN_HWIFI_NPU_SUPPORT CONFIG_MTK_NPU_FLOW CONFIG_MTK_NPU_24_10_FLOW_BACKEND; do
+        if grep -Eq "^${symbol}=[ym]$" "$cfg"; then
+            echo "Conflicting R4 acceleration option: $symbol" >&2
+            return 1
+        fi
+    done
+    if grep -Fxq 'CONFIG_MTK_NPU_MIRROR_BUNDLE=y' "$cfg" &&
+        grep -Eq '^CONFIG_MTK_NPU_SECURE_FW=[ym]$' "$cfg"; then
+        echo 'R4 mirror firmware cannot be used with secure firmware' >&2
+        return 1
+    fi
+    if grep -Fxq 'CONFIG_MTK_NPU_24_10_MCAST_BACKEND=y' "$cfg"; then
+        grep -Fxq 'CONFIG_PACKAGE_kmod-npu-mcast=y' "$cfg" &&
+            grep -Fxq 'CONFIG_MTK_NPU_MCAST=y' "$cfg" || {
+                echo 'Incomplete R4 multicast backend' >&2
+                return 1
+            }
+    fi
+}
+
 verify_wext_wifi7() {
     local cfg="$1" symbol
     [ -r "$cfg" ] || { echo "Cannot read config: $cfg" >&2; return 1; }
     for symbol in CONFIG_PACKAGE_kmod-mt7990 CONFIG_PACKAGE_kmod-mt7991 CONFIG_PACKAGE_kmod-mtk_wed \
         CONFIG_PACKAGE_luci-app-traffic CONFIG_PACKAGE_luci-app-dpdk CONFIG_PACKAGE_dpdk \
         CONFIG_PACKAGE_mtk-tops-accounting CONFIG_PACKAGE_kmod-npu-nf_hnat CONFIG_PACKAGE_kmod-mediatek_hnat \
-        CONFIG_PACKAGE_be14-ucg CONFIG_PACKAGE_luci-app-unifi CONFIG_PACKAGE_luci-i18n-unifi-zh-cn \
+        CONFIG_PACKAGE_be14-ucg CONFIG_PACKAGE_be14-ucg-gateway CONFIG_PACKAGE_luci-app-unifi CONFIG_PACKAGE_luci-i18n-unifi-zh-cn \
         CONFIG_PACKAGE_mtwifi-dot1x CONFIG_PACKAGE_mtwifi-cfg CONFIG_PACKAGE_wifi-scripts \
         CONFIG_PACKAGE_wireless-tools CONFIG_PACKAGE_luci-app-mtwifi-cfg \
         CONFIG_PACKAGE_luci-i18n-mtwifi-cfg-zh-cn CONFIG_PACKAGE_luci-lib-uqr \
@@ -108,6 +151,7 @@ verify_wext_wifi7() {
             return 1
         fi
     done
+    verify_r4_acceleration "$cfg" || return 1
     echo '[DIY] verified: vendor OSAL/WEXT, mtwifi-cfg and dedicated LuCI'
 }
 
