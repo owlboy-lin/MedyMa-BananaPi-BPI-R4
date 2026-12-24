@@ -90,6 +90,16 @@ rm -f ./*.config ./sha256sums ./SHA256SUMS ./*-sha256sums
 # 上游那份 <image_prefix>-sha256sums 是改名前生成的，条目名不带前缀，留着会误导，直接丢掉
 if [ "$KEEP_ALL" != "1" ]; then
   rm -f ./*.buildinfo ./*.json
+else
+  # ram 启动用的 BL2 变体：BPI-R4 是 MT7988 + comb（DDR3/DDR4 自适应），
+  # 其余 mt7981/7986/7987 以及 7988 的 ddr3/ddr4 单版本都是给别的板子的，删掉
+  for f in ./*-ram-*-bl2.bin; do
+    [ -f "$f" ] || continue
+    case "$f" in
+      *-mt7988-ram-comb-bl2.bin) : ;;
+      *) log "丢弃非本机 ram-bl2: ${f#./}"; rm -f "$f" ;;
+    esac
+  done
 fi
 for pat in $DROP_PATTERNS; do
   rm -f ./$pat
