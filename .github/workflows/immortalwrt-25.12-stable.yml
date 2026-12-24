@@ -2,7 +2,8 @@ name: immortalwrt_25.12-bpi-r4-stable
 
 on:
   schedule:
-    - cron: '0 17 * * *'
+    # 错开 test 线的 0 17 * * *，避免两个 job 同时抢 runner 与 ccache
+    - cron: '0 19 * * *'
   workflow_dispatch:
 
 permissions:
@@ -20,7 +21,7 @@ env:
   UPLOAD_FIRMWARE: true
   UPLOAD_BUILDINFO: true
   UPLOAD_PACKAGE: true
-  # 与主线共用 release tag，验证阶段先不发 Release，避免产物混进主线发版
+  # 本线独立发版，tag 以 -stable 结尾，与 test / recovery-lean / recovery-full 互不影响
   UPLOAD_RELEASE: true
   TZ: Asia/Shanghai
   OPENWRT_NAME: immortalwrt
