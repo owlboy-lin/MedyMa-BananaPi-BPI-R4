@@ -230,9 +230,27 @@ jobs:
     - name: Organize and Rename Files
       id: organize
       if: ${{ steps.compile.outputs.status == 'success' && env.UPLOAD_FIRMWARE == 'true' && !cancelled() }}
+      env:
+        # 与 test / recovery-lean / recovery-full 用同一套收集脚本，产物名与校验文件一致
+        COLLECT_R4: '1'
+        MAKE_RAW_IMG: '0'
+        OUT_PREFIX: "immortalwrt-25.12-bpi-r4-stable${{ env.FILE_DATE }}"
+        PREFIX_FIRMWARE: '0'     # 文件名已由 OUT_PREFIX 决定，勿再套一层前缀
+        CHECKSUM_NAME: SHA256SUMS
+        REQUIRE_RECOVERY: '0'    # 本线未开 INITRAMFS，没有 initramfs-recovery.itb
       working-directory: ./openwrt
       run: bash "$GITHUB_WORKSPACE/scripts/organize.sh"
 
+    - name: 校验 eMMC GPT 布局
+      if: steps.organize.outputs.status == 'success' && !cancelled()
+      working-directory: ./openwrt
+      run: |
+        set -euo pipefail
+        part=$(sed -n 's/^CONFIG_TARGET_ROOTFS_PARTSIZE=//p' .config)
+        echo "CONFIG_TARGET_ROOTFS_PARTSIZE=$part"
+        for g in artifact/firmware/*gpt.bin; do
+          python3 "$GITHUB_WORKSPACE/scripts/check-emmc-gpt.py" "$g" --expect-partsize "$part"
+        done
 
     - name: Upload the firmware to github
       uses: actions/upload-artifact@v7.0.2
@@ -245,14 +263,14 @@ jobs:
       if: steps.organize.outputs.status == 'success' && env.UPLOAD_BUILDINFO == 'true' && !cancelled()
       uses: actions/upload-artifact@v7.0.2
       with:
-        name: ${{ env.Firmware_Name }}_${{ env.FILE_DATE }}_immortalwrt_${{ inputs.branch }}_buildinfo
+        name: ${{ env.Firmware_Name }}_${{ env.FILE_DATE }}_${{ env.OPENWRT_DEVICE }}_${{ env.REPO_BRANCH }}_buildinfo
         path: openwrt/artifact/buildinfo/
 
     - name: 上传插件
       if: steps.organize.outputs.status == 'success' && env.UPLOAD_PACKAGE == 'true' && !cancelled()
       uses: actions/upload-artifact@v7.0.2
       with:
-        name: ${{ env.Firmware_Name }}_${{ env.FILE_DATE }}_immortalwrt_${{ inputs.branch }}_package
+        name: ${{ env.Firmware_Name }}_${{ env.FILE_DATE }}_${{ env.OPENWRT_DEVICE }}_${{ env.REPO_BRANCH }}_package
         path: openwrt/artifact/package/
  
     
@@ -282,6 +300,6 @@ jobs:
       with:
         keep_latest: 3
         delete_tags: true
-        delete_tag_pattern: '^.*-immortalwrt_openwrt-25\.12-test$'
+        delete_tag_pattern: '^.*-immortalwrt_openwrt-25\.12-stable$'
       env:
         GITHUB_TOKEN: ${{ secrets.RELEASES_TOKEN }}
