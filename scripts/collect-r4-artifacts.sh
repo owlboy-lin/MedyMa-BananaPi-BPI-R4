@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # 把 BPI-R4 的编译产物整理成干净的发布文件名。
 #
-#   preloader.bin / uboot.fip / gpt.bin   -> eMMC 一套，必须配套使用
-#   snand-preloader.bin / snand-uboot.fip -> SPI-NAND 一套（NAND 无 GPT）
-#   sdcard.img                            -> SD 卡整盘镜像（由 sdcard.img.gz 解压）
+#   emmc-preloader.bin / emmc-uboot.fip / emmc-gpt.bin  -> eMMC 一套，必须配套使用
+#   snand-preloader.bin / snand-uboot.fip                -> SPI-NAND 一套（NAND 无 GPT）
+#   sdcard.img                                           -> SD 卡整盘镜像（由 sdcard.img.gz 解压）
 #   *-initramfs-recovery.itb / *-squashfs-sysupgrade.itb -> 原样改名
 #
 # 用法: scripts/collect-r4-artifacts.sh [源目录] [输出目录]
@@ -59,9 +59,10 @@ fi
 copy_artifact squashfs-sysupgrade.itb "$prefix_name-squashfs-sysupgrade.itb"
 
 # --- eMMC 一套（preloader + fip + GPT），三者不可拆开混用 -----------------
-copy_artifact emmc-preloader.bin  "$prefix_name-preloader.bin"
-copy_artifact emmc-bl31-uboot.fip "$prefix_name-uboot.fip"
-copy_artifact emmc-gpt.bin        "$prefix_name-gpt.bin"
+# 保留 emmc- 前缀，避免与 SPI-NAND 那套混淆
+copy_artifact emmc-preloader.bin  "$prefix_name-emmc-preloader.bin"
+copy_artifact emmc-bl31-uboot.fip "$prefix_name-emmc-uboot.fip"
+copy_artifact emmc-gpt.bin        "$prefix_name-emmc-gpt.bin"
 
 # --- SPI-NAND 一套（U-Boot 从固定偏移读，靠 UBI 布局，无 GPT） ------------
 copy_artifact snand-preloader.bin  "$prefix_name-snand-preloader.bin"
