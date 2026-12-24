@@ -27,8 +27,15 @@ case "$STAMP" in
   *) STAMP="_$STAMP" ;;
 esac
 
-# firmware 里要丢掉的零碎产物，可用 DROP_PATTERNS 覆盖（多个用空格分隔）
-DROP_PATTERNS="${DROP_PATTERNS:-*mt798* backports-* .config}"
+# KEEP_ALL=1：保留上游全量产物名（含 *mt798* 内存初始化 bl2、profiles.json、*.buildinfo），
+# 只加 "<Firmware_Name><FILE_DATE>_" 前缀，跟早期原方案一致。
+KEEP_ALL="${KEEP_ALL:-0}"
+if [ "$KEEP_ALL" = "1" ]; then
+  # firmware 里要丢掉的零碎产物，可用 DROP_PATTERNS 覆盖（多个用空格分隔）
+  DROP_PATTERNS="${DROP_PATTERNS:-}"
+else
+  DROP_PATTERNS="${DROP_PATTERNS:-*mt798* backports-* .config}"
+fi
 
 # COLLECT_R4=1：不再直接 cp，改用 scripts/collect-r4-artifacts.sh 整理成干净文件名，
 # 必须同时给出 OUT_PREFIX。这时 firmware 里的文件名已经带前缀，需配 PREFIX_FIRMWARE=0。
@@ -79,7 +86,11 @@ fi
 log "清理 firmware 目录里的多余文件"
 cd artifact/firmware
 rm -rf packages
-rm -f ./*.config ./*.buildinfo ./*.json ./sha256sums ./SHA256SUMS
+rm -f ./*.config ./sha256sums ./SHA256SUMS ./*-sha256sums
+# 上游那份 <image_prefix>-sha256sums 是改名前生成的，条目名不带前缀，留着会误导，直接丢掉
+if [ "$KEEP_ALL" != "1" ]; then
+  rm -f ./*.buildinfo ./*.json
+fi
 for pat in $DROP_PATTERNS; do
   rm -f ./$pat
 done

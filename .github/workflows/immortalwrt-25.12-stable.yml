@@ -232,13 +232,11 @@ jobs:
       id: organize
       if: ${{ steps.compile.outputs.status == 'success' && env.UPLOAD_FIRMWARE == 'true' && !cancelled() }}
       env:
-        # 与 test / recovery-lean / recovery-full 用同一套收集脚本，产物名与校验文件一致
-        COLLECT_R4: '1'
-        MAKE_RAW_IMG: '0'
-        OUT_PREFIX: "immortalwrt-25.12-bpi-r4-stable${{ env.FILE_DATE }}"
-        PREFIX_FIRMWARE: '0'     # 文件名已由 OUT_PREFIX 决定，勿再套一层前缀
-        CHECKSUM_NAME: SHA256SUMS
-        REQUIRE_RECOVERY: '0'    # 本线未开 INITRAMFS，没有 initramfs-recovery.itb
+        # 本线保留上游全量文件名（emmc-bl31-uboot.fip / emmc-gpt.bin / emmc-preloader.bin /
+        # snand-* / mt798x-ram-*-bl2.bin / profiles.json / *.buildinfo / sha256sums），
+        # 只加 "<Firmware_Name><FILE_DATE>_" 前缀，目录结构仍是 artifact/{firmware,buildinfo,package}
+        KEEP_ALL: '1'
+        CHECKSUM_NAME: sha256sums
       working-directory: ./openwrt
       run: bash "$GITHUB_WORKSPACE/scripts/organize.sh"
 
