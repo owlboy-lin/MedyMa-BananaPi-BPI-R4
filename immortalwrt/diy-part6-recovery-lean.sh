@@ -54,7 +54,7 @@ case "${1:-}" in
 esac
 
 # 救砖镜像与主固件保持同一个管理地址
-sed -i 's/192.168.1.1/192.168.2.1/g' package/base-files/files/bin/config_generate
+sed -i 's/192.168.1.1/192.168.89.1/g' package/base-files/files/bin/config_generate
 
 bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" --directory=package/kernel/mt76 \
     "$GITHUB_WORKSPACE/patches/filogic/mt76/1007-mt76-makefile-wed-enable.patch"
