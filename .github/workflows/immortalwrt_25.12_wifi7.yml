@@ -51,7 +51,7 @@ jobs:
             build-essential clang bison flex gawk gcc-multilib gettext git \
             libncurses-dev libssl-dev python3 python3-setuptools python3-pyelftools \
             rsync unzip zlib1g-dev swig libpython3-dev aria2 jq subversion \
-            qemu-utils ccache rename libelf-dev file patch xz-utils zstd device-tree-compiler u-boot-tools
+            qemu-utils ccache rename libelf-dev file patch xz-utils zstd device-tree-compiler u-boot-tools nftables
         sudo -E apt-get -qq clean
         sudo timedatectl set-timezone "${TZ:-Asia/Shanghai}" || true
 
@@ -66,7 +66,8 @@ jobs:
       run: |
         git clone --filter=blob:none --single-branch -c core.abbrev=7 $REPO_URL -b $REPO_BRANCH openwrt
         cd openwrt
-        echo "SOURCE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+        source_sha=$(git rev-parse --verify 'HEAD^{commit}')
+        echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
         git log --pretty=tformat:"%h" -n1 tools toolchain || echo "No toolchain history"
 
     - name: Generate cache keys
@@ -110,7 +111,8 @@ jobs:
 
     - name: Load config
       run: |
-        [ -e "$CONFIG_FILE" ] && cat "$CONFIG_FILE" > openwrt/.config
+        test -s "$CONFIG_FILE"
+        cp "$CONFIG_FILE" openwrt/.config
         cd openwrt
         bash "$GITHUB_WORKSPACE/$DIY_P1_SH" --configure .config
 
@@ -136,6 +138,7 @@ jobs:
         cd openwrt
         echo -e "$(nproc) thread compile"
         make -j$(nproc) || make -j$(($(nproc)/2 + 1)) || make -j1 V=s
+        bash "$GITHUB_WORKSPACE/immortalwrt/verify-native-collectors.sh"
         python3 "$GITHUB_WORKSPACE/scripts/verify-r4-sd-recovery.py" bin/targets/mediatek/filogic_a73/*-bananapi_bpi-r4-sdcard.img.gz
         CCACHE_DIR="$PWD/.ccache" staging_dir/host/bin/ccache --show-stats
         du -sh .ccache
@@ -232,31 +235,33 @@ jobs:
 
     - name: Organize and Rename Files
       id: organize
-      if: ${{ steps.compile.outputs.status == 'success' && env.UPLOAD_FIRMWARE == 'true' && !cancelled() }}
+      if: ${{ !cancelled() && steps.compile.outputs.status == 'success' && (env.UPLOAD_FIRMWARE == 'true' || env.UPLOAD_RELEASE == 'true') }}
       run: |
         cd openwrt/bin/targets/mediatek/filogic_a73
         rm -rf packages *mt798* *.config *.buildinfo *.json sha256sums
-        echo "FIRMWARE=$PWD" >> $GITHUB_ENV
+        bash "$GITHUB_WORKSPACE/immortalwrt/record-build-sources.sh"
+        echo "FIRMWARE=$PWD" >> "$GITHUB_ENV"
         echo "status=success" >> $GITHUB_OUTPUT
 
     - name: Upload the firmware to github
       uses: actions/upload-artifact@v7.0.1
-      if: steps.organize.outputs.status == 'success' && !cancelled()
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_FIRMWARE == 'true' && !cancelled()
       with:
         name: ${{ env.date1 }}_${{ env.OPENWRT_NAME }}_${{ env.OPENWRT_DEVICE }}-${{ env.OPENWRT_LINE }}
         path: ${{ env.FIRMWARE }}
 
     - name: Generate release tags
       id: tag
-      if: steps.compile.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
+      if: steps.organize.outputs.status == 'success' && env.UPLOAD_RELEASE == 'true' && !cancelled()
       run: |
         echo "release_tag=${{ env.date1 }}-${{ env.OPENWRT_NAME }}_${{ env.OPENWRT_DEVICE }}-${{ env.OPENWRT_LINE }}" >> $GITHUB_OUTPUT
         echo "📥 BPI-R4 BE14 WiFi7 固件" > release.txt
         echo "Target line: ${{ env.OPENWRT_LINE }}" >> release.txt
-        echo "Wireless: mt_wifi7 / HWIFI; BE14000-20260721" >> release.txt
+        echo "Wireless: mt_wifi7 / HWIFI; BE14000-20261209" >> release.txt
         echo "status=success" >> $GITHUB_OUTPUT
 
     - name: Publish to release
+      id: publish
       uses: softprops/action-gh-release@v3
       if: steps.tag.outputs.status == 'success' && !cancelled()
       env:
@@ -268,7 +273,7 @@ jobs:
         body_path: release.txt
 
     - name: 删除旧的Releases
-      if: steps.tag.outputs.status == 'success' && !cancelled()
+      if: steps.publish.outcome == 'success' && !cancelled()
       uses: MedyMa/delete-older-releases@v0.3.4
       with:
         keep_latest: 3

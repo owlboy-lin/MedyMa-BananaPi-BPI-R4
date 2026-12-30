@@ -40,8 +40,9 @@ rm -rf feeds/packages/net/adguardhome
 rm -rf feeds/packages/net/samba4
 rm -rf feeds/packages/net/{xray-core,v2ray-geodata,sing-box,chinadns-ng,dns2socks,hysteria,ipt2socks,microsocks,naiveproxy,shadowsocks-libev,shadowsocks-rust,shadowsocksr-libev,simple-obfs,tcping,trojan-plus,tuic-client,v2ray-plugin,xray-plugin,geoview,shadow-tls}
 
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)" || exit 1
 mkdir -p package/community
-pushd package/community
+pushd package/community || exit 1
 git clone --depth=1 -b dev https://github.com/fw876/helloworld
 git clone --depth=1 -b main https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git
 git clone --depth=1 -b main https://github.com/Openwrt-Passwall/openwrt-passwall.git
@@ -56,36 +57,9 @@ merge_package https://github.com/kenzok8/jell jell/adguardhome
 merge_package "-b master https://github.com/immortalwrt/packages" packages/net/samba4 ../../feeds/packages/net
 merge_package "-b main https://github.com/linkease/ddnsto-openwrt-package" ddnsto-openwrt-package/ddnsto
 merge_package "-b main https://github.com/linkease/ddnsto-openwrt-package" ddnsto-openwrt-package/luci-app-ddnsto
-git clone --depth=1 --single-branch --branch main https://github.com/MedyMa/luci-app.git luci-app || exit 1
-if [[ -n "${LUCI_REVISION:-}" ]]; then
-    [[ "$LUCI_REVISION" =~ ^[0-9a-f]{40}$ ]] || exit 1
-    git -C luci-app fetch --depth=1 origin "$LUCI_REVISION" || exit 1
-    git -C luci-app checkout --detach "$LUCI_REVISION" || exit 1
-fi
-_luci_sha=$(git -C luci-app rev-parse --verify 'HEAD^{commit}') || exit 1
-[[ "$_luci_sha" =~ ^[0-9a-f]{40}$ && ( -z "${LUCI_REVISION:-}" || "$_luci_sha" == "$LUCI_REVISION" ) ]] || exit 1
-printf 'MedyMa LuCI source: %s\n' "$_luci_sha"
-if [[ -n "${GITHUB_ENV:-}" ]]; then
-    printf 'MEDYMA_LUCI_SHA=%s\n' "$_luci_sha" >> "$GITHUB_ENV" || exit 1
-fi
-mkdir -p package/openwrt-packages
-for package in luci-app-fan luci-app-adguardhome luci-app-modemband luci-app-sfp-status \
-    luci-app-turboacc-mtk luci-app-traffic luci-app-unifi luci-app-hqos-mtk rpcd-mod-router-status; do
-    mv "luci-app/Luci-app/$package" package/openwrt-packages/ || exit 1
-done
-rm -rf luci-app
-if [ ! -f package/openwrt-packages/rpcd-mod-router-status/Makefile ] || \
-   [ ! -f package/openwrt-packages/rpcd-mod-router-status/root/etc/init.d/router-status ]; then
-    echo "Independent router status package was not fetched" >&2
-    exit 1
-fi
-popd
+popd || exit 1
+bash "$script_dir/diy-mtk.sh" --import-luci vendor || exit 1
 
-overview_patch="$GITHUB_WORKSPACE/patches/feeds/luci/1032-argon-overview-poll-layout.patch"
-if ! git apply --reverse --check "$overview_patch" >/dev/null 2>&1; then
-    git apply "$overview_patch" || exit 1
-fi
-# Refresh Argon's module cache key after patching its overview script.
 sh "$GITHUB_WORKSPACE/scripts/build-argon-styles.sh" package/community/luci-theme-argon || exit 1
 
 sh "$GITHUB_WORKSPACE/scripts/fix-tuic-source.sh" || exit 1
@@ -127,9 +101,9 @@ EOF
 UCIEOF
 chmod +x files/etc/uci-defaults/99-fix-distfeeds
 
-rm -rf feeds/luci
-./scripts/feeds update luci
-./scripts/feeds update -i packages
+# Preserve the workflow checkout and the local feed exclusions.
+./scripts/feeds update -i luci || exit 1
+./scripts/feeds update -i packages || exit 1
 
 obfs_patch=package/community/helloworld/simple-obfs/patches/001-convert-arguments-of-isdigit-to-int.patch
 if [ -s "$obfs_patch" ] && [ "$(tail -c 1 "$obfs_patch" | wc -l)" -eq 0 ]; then
@@ -169,9 +143,3 @@ sh "$GITHUB_WORKSPACE/scripts/fix-mosquitto-source.sh" || exit 1
 ./scripts/feeds install -a
 
 sed -i 's/ERROR_MESSAGE,WARNING: Applying padding in/MESSAGE,WARNING: Applying padding in/' package/Makefile
-
-[ -f scripts/mt7988-apply-feed-patches.sh ] || {
-    echo 'MT7988 source feed-patch entrypoint is missing' >&2
-    exit 1
-}
-bash scripts/mt7988-apply-feed-patches.sh || exit $?
