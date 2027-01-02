@@ -9,6 +9,8 @@ clone() {
   local url="$1" dir="$2"
   shift 2
   echo "==> clone ${url} -> ${dir}"
+  # 第 11 步会连续执行两遍本脚本，先清理已存在目录避免 git clone 报 destination path already exists
+  rm -rf "$dir"
   git clone --depth 1 "$@" "$url" "$dir"
 }
 
@@ -122,6 +124,10 @@ find . -type f -name Makefile -path '*adguardhome*' -exec rm -f {} +
 rm -rf package/small/luci-app-adguardhome
 clone https://github.com/MedyMa/luci-app.git package/MedyMa-app
 mv package/MedyMa-app/Luci-app/luci-app-adguardhome package/small/luci-app-adguardhome
+# 工作流第 13 步硬检查 CONFIG_PACKAGE_rpcd-mod-router-status=y，必须保留该包
+mkdir -p package/openwrt-packages
+rm -rf package/openwrt-packages/rpcd-mod-router-status
+cp -a package/MedyMa-app/Luci-app/rpcd-mod-router-status package/openwrt-packages/
 rm -rf package/MedyMa-app
 
 # muink 版 luci-app-netspeedtest 依赖 +librespeed-go；LEDE 等 feed 缺该包时从 ImmortalWrt 官方 packages 仓库补齐，避免 apk 报 no such package
@@ -135,6 +141,17 @@ if [ ! -f feeds/packages/net/librespeed-go/Makefile ] && [ ! -f package/small/li
   # 原包位于 feeds/packages/net/librespeed-go 下用 ../../lang/golang 相对路径，放进 package/small 后需改为绝对变量路径
   sed -i 's|\.\./\.\./lang/golang/golang-package\.mk|$(TOPDIR)/feeds/packages/lang/golang/golang-package.mk|' package/small/librespeed-go/Makefile
 fi
+
+# vpnc 上游 Makefile 用不带 -p 的 mkdir $(PKG_BUILD_DIR)/bin，重试时目录已存在报 File exists
+if grep -q 'mkdir $(PKG_BUILD_DIR)/bin' feeds/packages/net/vpnc/Makefile 2>/dev/null; then
+  sed -i '/mkdir $(PKG_BUILD_DIR)\/bin/s/mkdir /mkdir -p /' feeds/packages/net/vpnc/Makefile
+fi
+
+# workflow 第 11 步只执行 feeds update -a，必须补 install 生成 package/feeds 软链（否则 luci-base/curl 报 does not exist）
+echo "==> 安装 feeds 包软链"
+./scripts/feeds install -a
+./scripts/feeds install c-ares udns
+[ -e package/feeds/luci/luci-base/Makefile ] || { echo "feeds install 后仍找不到 luci-base" >&2; exit 1; }
 
 echo "==> 清理悬空软链（feeds 目录已删除、又没有补回来的那些包）"
 if [ -d package/feeds ]; then
