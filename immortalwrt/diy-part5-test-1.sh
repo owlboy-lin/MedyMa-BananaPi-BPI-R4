@@ -181,6 +181,12 @@ if [ ! -f feeds/packages/net/librespeed-go/Makefile ] && [ ! -f package/small/li
   sed -i 's|\.\./\.\./lang/golang/golang-package\.mk|$(TOPDIR)/feeds/packages/lang/golang/golang-package.mk|' package/small/librespeed-go/Makefile
 fi
 
+# vpnc 上游 Makefile 的 Build/Compile 用不带 -p 的 mkdir $(PKG_BUILD_DIR)/bin，
+# 并行首轮或失败重试时 bin 目录已存在会直接报 File exists 退出（run 53274894066 两轮串行均败于此）。
+if grep -q 'mkdir $(PKG_BUILD_DIR)/bin' feeds/packages/net/vpnc/Makefile 2>/dev/null; then
+  sed -i '/mkdir $(PKG_BUILD_DIR)\/bin/s/mkdir /mkdir -p /' feeds/packages/net/vpnc/Makefile
+fi
+
 # 本 workflow 第 11 步只执行 ./scripts/feeds update -a，install 必须在这里补做，
 # 否则 package/feeds 软链不存在，luci-base / curl / sqlite3-cli 都会报 does not exist。
 echo "==> 安装 feeds 包软链"
