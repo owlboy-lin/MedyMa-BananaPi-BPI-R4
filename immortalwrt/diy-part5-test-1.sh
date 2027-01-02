@@ -44,6 +44,17 @@ clone https://github.com/kenzok8/small-package.git kz8-small -b main
 rm -rf kz8-small/{base-files,dnsmasq,firewall*,fullconenat,libnftnl,nftables,ppp,opkg,ucl,upx,vsftpd*,miniupnpd-iptables,wireless-regdb}
 # 删除 luci-theme-design：2024 旧版模板调用 disp.node()，与 ucode LuCI 不兼容会导致后台页面报错
 rm -rf kz8-small/luci-theme-design
+# 去掉与下面显式 clone / feeds 覆盖项重复或引起 Kconfig 自依赖、循环依赖的 kz8-small 包：
+# - passwall / passwall2 / mosdns / adguardhome：后面会单独拉上游版本
+# - ssr-plus 及其核心依赖（dns2tcp/lua-neturl/ipt2socks/microsocks/xray-core）：统一从 helloworld 单抽，避免整仓铺进 package/small
+# - pptp-server + ikev2-manager：两者构成 ppp <-> kmod-ppp 循环依赖（本线未选用）
+# - openwrt-natmap：与 kz8-small/luci-app-natmap/natmap 重复定义 natmap（保留 luci-app-natmap）
+# - fchomo / nat6-helper / nikki：本线未选用，且在缺 feeds 时触发 Kconfig 自指报错
+rm -rf kz8-small/{luci-app-passwall,luci-app-passwall2}
+rm -rf kz8-small/{luci-app-mosdns,mosdns,luci-app-adguardhome}
+rm -rf kz8-small/{luci-app-ssr-plus,dns2tcp,lua-neturl,ipt2socks,microsocks,xray-core}
+rm -rf kz8-small/{luci-app-pptp-server,luci-app-ikev2-manager,ikev2-manager-core}
+rm -rf kz8-small/{openwrt-natmap,luci-app-fchomo,luci-app-nat6-helper,luci-app-nikki,nikki}
 # 修复 aliyundrive-webdav 翻译子包 PKG_PO_VERSION 写成 2.3.3-1（缺少 -r）导致 ImmortalWrt 25.12 apk 版本校验失败
 if [ -f kz8-small/luci-app-aliyundrive-webdav/Makefile ]; then
   sed -i 's|^PKG_PO_VERSION:=.*|PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)|' kz8-small/luci-app-aliyundrive-webdav/Makefile
@@ -88,20 +99,21 @@ clone https://github.com/eamonxg/luci-theme-aurora.git luci-theme-aurora -b mast
 clone https://github.com/Openwrt-Passwall/openwrt-passwall.git luci-app-passwall -b main
 clone https://github.com/Openwrt-Passwall/openwrt-passwall2.git luci-app-passwall2 -b main
 
-# ssrp
-clone https://github.com/fw876/helloworld.git luci-app-ssr-plus -b dev
-# helloworld 自带的 simple-obfs 使用旧 PKG_MIRROR_HASH 且本地覆盖官方包会导致下载失败，删除后使用保留的官方 feed 版本
-rm -rf luci-app-ssr-plus/simple-obfs
-# 修复 mihomo / xray-core 的 upx 路径：仅 feed 版 upx（ImmortalWrt）装到 hostpkg/bin；LEDE 核心 upx（package/lean/upx）本就装到 host/bin，保持默认不改
-for mf in luci-app-ssr-plus/mihomo/Makefile luci-app-ssr-plus/xray-core/Makefile; do
-  if [ -f "$mf" ] && [ ! -f ../lean/upx/Makefile ]; then
-    sed -i 's|STAGING_DIR_HOST)/bin/upx|STAGING_DIR_HOSTPKG)/bin/upx|g' "$mf"
-    grep 'STAGING_DIR_HOST.*bin/upx' "$mf" || true
-  fi
+# ssrp：只从 helloworld 抽取 LuCI 前端与其必依赖的小工具/默认 xray-core（aarch64 下 mihomo 默认 n），
+# 不把 helloworld 整仓铺进 package/small，避免与 kz8-small / feeds 重名。
+clone https://github.com/fw876/helloworld.git helloworld-tmp -b dev
+for sub in luci-app-ssr-plus dns2tcp lua-neturl ipt2socks microsocks xray-core; do
+  [ -d "helloworld-tmp/$sub" ] || { echo "helloworld 缺少目录: $sub" >&2; exit 1; }
+  rm -rf "$sub"
+  mv "helloworld-tmp/$sub" "./$sub"
 done
+rm -rf helloworld-tmp
+# 修复 xray-core 的 upx 路径：仅 feed 版 upx（ImmortalWrt）装到 hostpkg/bin
+if [ -f xray-core/Makefile ] && [ ! -f ../lean/upx/Makefile ]; then
+  sed -i 's|STAGING_DIR_HOST)/bin/upx|STAGING_DIR_HOSTPKG)/bin/upx|g' xray-core/Makefile
+fi
 
-# mosdns（用 find -exec 替代 grep 管道，避免 0 匹配时 pipefail 误杀脚本）
-find . -type f -name Makefile -path '*mosdns*' -exec rm -f {} +
+# mosdns（kz8-small 里的 mosdns 已在上面的清理段整目录删掉）
 clone https://github.com/sbwml/luci-app-mosdns.git luci-app-mosdns -b v5
 
 # adguardhome
@@ -139,13 +151,16 @@ clone https://github.com/gSpotx2f/luci-app-temp-status.git luci-app-temp-status 
 
 popd > /dev/null
 
-echo "==> 替换 adguardhome 与清理官方 feed mosdns"
-# 一次删净所有 adguardhome 相关 Makefile（原两行 find|grep 中前一行已删掉文件，导致后一行 grep 0 匹配触发 pipefail exit 1）
-find . -type f -name Makefile -path '*adguardhome*' -exec rm -f {} +
-# 目标目录若已存在（仅剩空壳），先移除再 mv，避免被 mv 进子目录变成 luci-app-adguardhome/luci-app-adguardhome
+echo "==> 替换 adguardhome / 补齐 rpcd-mod-router-status"
+# 只清理 package/small 下的 adguardhome，别动 feeds 或源码树其它位置
+find package/small -type f -name Makefile -path '*adguardhome*' -exec rm -f {} + 2>/dev/null || true
 rm -rf package/small/luci-app-adguardhome
 clone https://github.com/MedyMa/luci-app.git package/MedyMa-app
 mv package/MedyMa-app/Luci-app/luci-app-adguardhome package/small/luci-app-adguardhome
+# 工作流第 13 步硬检查 CONFIG_PACKAGE_rpcd-mod-router-status=y，必须保留这个独立包
+mkdir -p package/openwrt-packages
+rm -rf package/openwrt-packages/rpcd-mod-router-status
+cp -a package/MedyMa-app/Luci-app/rpcd-mod-router-status package/openwrt-packages/
 rm -rf package/MedyMa-app
 
 # muink 版 luci-app-netspeedtest 依赖 +librespeed-go；LEDE 等 feed 缺该包时从 ImmortalWrt 官方 packages 仓库补齐，避免 apk 报 no such package
@@ -159,6 +174,13 @@ if [ ! -f feeds/packages/net/librespeed-go/Makefile ] && [ ! -f package/small/li
   # 原包位于 feeds/packages/net/librespeed-go 下用 ../../lang/golang 相对路径，放进 package/small 后需改为绝对变量路径
   sed -i 's|\.\./\.\./lang/golang/golang-package\.mk|$(TOPDIR)/feeds/packages/lang/golang/golang-package.mk|' package/small/librespeed-go/Makefile
 fi
+
+# 本 workflow 第 11 步只执行 ./scripts/feeds update -a，install 必须在这里补做，
+# 否则 package/feeds 软链不存在，luci-base / curl / sqlite3-cli 都会报 does not exist。
+echo "==> 安装 feeds 包软链"
+./scripts/feeds install -a
+./scripts/feeds install c-ares udns
+[ -e package/feeds/luci/luci-base/Makefile ] || { echo "feeds install 后仍找不到 luci-base" >&2; exit 1; }
 
 echo "==> 清理悬空软链（feeds 目录已删除、又没有补回来的那些包）"
 if [ -d package/feeds ]; then
