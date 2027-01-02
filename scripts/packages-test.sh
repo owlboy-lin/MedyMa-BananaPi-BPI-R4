@@ -38,34 +38,6 @@ echo "==> 克隆依赖插件"
 mkdir -p package/small
 pushd package/small > /dev/null
 
-## kz8-small（kenzok8/small-package 软件包合集；本地 package/ 会覆盖同名 feeds 包）
-clone https://github.com/kenzok8/small-package.git kz8-small -b main
-# 按 kenzok8 官方说明清理与 ImmortalWrt 冲突的核心系统包，避免顶掉原生 base-files/dnsmasq/nftables 等
-rm -rf kz8-small/{base-files,dnsmasq,firewall*,fullconenat,libnftnl,nftables,ppp,opkg,ucl,upx,vsftpd*,miniupnpd-iptables,wireless-regdb}
-# 删除 luci-theme-design：2024 旧版模板调用 disp.node()，与 ucode LuCI 不兼容会导致后台页面报错
-rm -rf kz8-small/luci-theme-design
-# 修复 aliyundrive-webdav 翻译子包 PKG_PO_VERSION 写成 2.3.3-1（缺少 -r）导致 ImmortalWrt 25.12 apk 版本校验失败
-if [ -f kz8-small/luci-app-aliyundrive-webdav/Makefile ]; then
-  sed -i 's|^PKG_PO_VERSION:=.*|PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)|' kz8-small/luci-app-aliyundrive-webdav/Makefile
-fi
-# 修复 kz8-small 自带 check.c 的 alarm_func 签名为 void()，GCC 15 下 signal(SIGALRM, alarm_func) 报不兼容指针类型 error
-if [ -f kz8-small/shadowsocksr-libev/src/server/check.c ]; then
-  sed -i 's/^static void alarm_func()$/static void alarm_func(int sig)/' kz8-small/shadowsocksr-libev/src/server/check.c
-fi
-# 修复 speedtest-web：git 源码 tar.zst 哈希随压缩环境变化导致校验失败（设 PKG_MIRROR_HASH:=skip）；
-# 以及重复编译时 upx 对已压缩二进制报 AlreadyPackedException 中断（追加 || true）
-if [ -f kz8-small/speedtest-web/Makefile ]; then
-  sed -i 's|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=skip|' kz8-small/speedtest-web/Makefile
-  sed -i '/upx --lzma --best .*speedtest/ s/$/ || true/' kz8-small/speedtest-web/Makefile
-fi
-# kz8-small 的 smartdns 硬编码旧的 feeds/packages/lang/rust/rust-package.mk（ImmortalWrt master 已移至 $(INCLUDE_DIR)/rust-package.mk），改用官方 feed smartdns
-rm -rf kz8-small/smartdns kz8-small/luci-app-smartdns
-# honk 直接从作者完整仓库 openwrt-honk 获取（small-package 同步漏了 update.sh）；先移除 kz8-small 同名包避免重复定义
-rm -rf kz8-small/honk kz8-small/luci-app-honk
-clone https://github.com/kenzok8/openwrt-honk.git openwrt-honk-tmp -b main
-mv openwrt-honk-tmp/honk openwrt-honk-tmp/luci-app-honk ./
-rm -rf openwrt-honk-tmp
-
 # 主题
 clone https://github.com/eamonxg/luci-theme-aurora.git luci-theme-aurora -b main
 
@@ -99,6 +71,10 @@ for mf in luci-app-ssr-plus/mihomo/Makefile luci-app-ssr-plus/xray-core/Makefile
     grep 'STAGING_DIR_HOST.*bin/upx' "$mf" || true
   fi
 done
+
+clone https://github.com/kenzok8/openwrt-honk.git openwrt-honk-tmp -b main
+mv openwrt-honk-tmp/honk openwrt-honk-tmp/luci-app-honk ./
+rm -rf openwrt-honk-tmp
 
 # mosdns（用 find -exec 替代 grep 管道，避免 0 匹配时 pipefail 误杀脚本）
 find . -type f -name Makefile -path '*mosdns*' -exec rm -f {} +
