@@ -84,7 +84,7 @@ mv openwrt-honk-tmp/honk openwrt-honk-tmp/luci-app-honk ./
 rm -rf openwrt-honk-tmp
 
 # 主题
-clone https://github.com/eamonxg/luci-theme-aurora.git luci-theme-aurora -b master
+clone https://github.com/eamonxg/luci-theme-aurora.git luci-theme-aurora -b main
 
 # 定时控制
 # clone https://github.com/gaobin89/luci-app-timecontrol.git luci-app-timecontrol -b js
