@@ -142,6 +142,26 @@ if [ ! -f feeds/packages/net/librespeed-go/Makefile ] && [ ! -f package/small/li
   sed -i 's|\.\./\.\./lang/golang/golang-package\.mk|$(TOPDIR)/feeds/packages/lang/golang/golang-package.mk|' package/small/librespeed-go/Makefile
 fi
 
+# helloworld 捆绑的 shadowsocks-libev 为 git 源，旧归档哈希导致 make package/download 失败（run 53316567139）；
+# 按 scripts/fix-helloworld-hashes.sh 的相同参数切到可复现的 git-submodules-xz 归档（仅处理尚未改过的旧 recipe，幂等）
+ss_recipe=package/small/luci-app-ssr-plus/shadowsocks-libev/Makefile
+if [ -f "$ss_recipe" ] && grep -q '^PKG_SOURCE_PROTO:=git$' "$ss_recipe"; then
+  ss_hash=$(sed -n 's/^PKG_MIRROR_HASH:=//p' "$ss_recipe")
+  sed -i \
+    -e 's/^PKG_SOURCE_PROTO:=git$/PKG_SOURCE_PROTO:=git-submodules-xz/' \
+    -e "/^PKG_MIRROR_HASH:=$ss_hash\$/r $GITHUB_WORKSPACE/scripts/helloworld-git-xz.mk" \
+    -e "s/^PKG_MIRROR_HASH:=$ss_hash\$/PKG_MIRROR_HASH:=575b21803b28db8ab59ecbdb2cf21c4282881507b3a4267cc24f55bad12819cb/" \
+    "$ss_recipe"
+fi
+
+# helloworld 标准补丁脚本固定查找 package/community/helloworld，临时软链接复用 tuic 与 gn 补丁（均幂等）
+mkdir -p package/community
+ln -sfn ../small/luci-app-ssr-plus package/community/helloworld
+sh "$GITHUB_WORKSPACE/scripts/fix-tuic-source.sh"
+sh "$GITHUB_WORKSPACE/scripts/fix-helloworld-gn.sh"
+rm -f package/community/helloworld
+rmdir package/community 2>/dev/null || true
+
 # vpnc 上游 Makefile 用不带 -p 的 mkdir $(PKG_BUILD_DIR)/bin，重试时目录已存在报 File exists
 if grep -q 'mkdir $(PKG_BUILD_DIR)/bin' feeds/packages/net/vpnc/Makefile 2>/dev/null; then
   sed -i '/mkdir $(PKG_BUILD_DIR)\/bin/s/mkdir /mkdir -p /' feeds/packages/net/vpnc/Makefile
