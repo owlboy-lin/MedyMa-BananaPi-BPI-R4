@@ -1,234 +1,169 @@
-#!/bin/bash
+#!/usr/bin/env bash
+#
+# 处理 feeds 里的插件，并克隆需要覆盖/新增的第三方插件
+# 必须在 openwrt 源码根目录执行（build.yml 已保证）
+#
+set -euo pipefail
 
-merge_package(){
-    repo=`echo $1 | rev | cut -d'/' -f 1 | rev`
-    pkg=`echo $2 | rev | cut -d'/' -f 1 | rev`
-    git clone --depth=1 --single-branch $1
-    [ -d package/openwrt-packages ] || mkdir -p package/openwrt-packages
-    mv $2 package/openwrt-packages/
-    rm -rf $repo
+clone() {
+  local url="$1" dir="$2"
+  shift 2
+  echo "==> clone ${url} -> ${dir}"
+  git clone --depth 1 "$@" "$url" "$dir"
 }
 
-patch_makefile_dep() {
-    local file_path="$1"
-    local old_text="$2"
-    local new_text="$3"
-    local perl_status
+echo "==> 删除 feeds 中被覆盖的插件"
+rm -rf feeds/packages/net/{mosdns,lucky}
+# 保留官方 feed 的 smartdns（已适配核心 tools/rust 与 $(INCLUDE_DIR)/rust-package.mk），不用 kz8-small 写死旧路径的版本
+rm -rf feeds/packages/net/{xray-core,v2ray-geodata,sing-box,chinadns-ng,dns2socks,hysteria,ipt2socks,microsocks,naiveproxy,shadowsocks-rust,shadowsocksr-libev,tcping,v2ray-plugin,xray-plugin,geoview,shadow-tls}
+rm -rf feeds/luci/applications/{luci-app-passwall,luci-app-passwall2,luci-app-homeproxy,luci-app-timecontrol}
+rm -rf feeds/luci/applications/{luci-app-lucky,luci-app-smartdns,luci-app-mosdns,luci-app-adguardhome}
+rm -rf feeds/luci/applications/{luci-app-nikki,luci-app-momo,luci-app-daed}
 
-    [ -f "$file_path" ] || return 0
-    grep -qF "$old_text" "$file_path" || return 0
-
-    PATCH_OLD_TEXT="$old_text" PATCH_NEW_TEXT="$new_text" \
-        perl -0pi -e 'BEGIN { $old = $ENV{"PATCH_OLD_TEXT"}; $new = $ENV{"PATCH_NEW_TEXT"}; }
-            $count = s/\Q$old\E/$new/g;
-            END { exit($count > 0 ? 0 : 2); }' "$file_path"
-    perl_status=$?
-
-    [ "$perl_status" -eq 0 ] || {
-        echo "Failed to apply literal patch to $file_path" >&2
-        return "$perl_status"
-    }
-}
-
-_autocore_makefile="package/emortal/autocore/Makefile"
-if [ -f "$_autocore_makefile" ] && [ -f package/emortal/autocore/files/tempinfo ]; then
-    install -m 0755 "$GITHUB_WORKSPACE/scripts/tempinfo" \
-        package/emortal/autocore/files/tempinfo || exit 1
-    _temp_deps=""
-    for _temp_dep in wireless-tools coreutils-timeout; do
-        if ! grep -qF "+TARGET_mediatek:$_temp_dep" "$_autocore_makefile"; then
-            _temp_deps="${_temp_deps:+$_temp_deps }+TARGET_mediatek:$_temp_dep"
-        fi
-    done
-    if [ -n "$_temp_deps" ]; then
-        if ! awk -v deps="$_temp_deps" '
-            /^define Package\/autocore$/ { in_package = 1 }
-            in_package && /^endef$/ {
-                print "  DEPENDS+=" deps
-                in_package = 0
-                inserted++
-            }
-            { print }
-            END { if (inserted != 1) exit 1 }
-            ' "$_autocore_makefile" > "$_autocore_makefile.tempinfo"; then
-                rm -f "$_autocore_makefile.tempinfo"
-                echo 'Cannot locate the autocore package dependency block' >&2
-                exit 1
-            fi
-        mv -f "$_autocore_makefile.tempinfo" "$_autocore_makefile" || exit 1
-    fi
-    for _temp_dep in wireless-tools coreutils-timeout; do
-        grep -qF "+TARGET_mediatek:$_temp_dep" "$_autocore_makefile" || {
-            echo "Failed to add autocore temperature dependency: $_temp_dep" >&2
-            exit 1
-        }
-    done
+# 仅官方多版本 golang 结构含 GO_DEFAULT_VERSION 时切换到 1.27；LEDE 等单版本 golang（已原生 1.27）直接跳过
+if [ -f feeds/packages/lang/golang/golang-values.mk ] && grep -q '^GO_DEFAULT_VERSION:=' feeds/packages/lang/golang/golang-values.mk; then
+  sed -i 's/^GO_DEFAULT_VERSION:=.*/GO_DEFAULT_VERSION:=1.27/' feeds/packages/lang/golang/golang-values.mk
+  grep '^GO_DEFAULT_VERSION:=' feeds/packages/lang/golang/golang-values.mk || true
+else
+  echo "当前源无 GO_DEFAULT_VERSION 配置（单版本 golang 或已是高版本），跳过 Go 默认版本修改"
 fi
+rm -rf feeds/smpackage/{base-files,dnsmasq,firewall*,fullconenat,libnftnl,nftables,ppp,opkg,ucl,upx,vsftpd*,miniupnpd-iptables,wireless-regdb}
 
-rm -rf feeds/luci/themes/luci-theme-argon
-rm -rf feeds/luci/applications/luci-app-argon-config
-rm -rf feeds/luci/applications/luci-app-passwall
-rm -rf feeds/luci/applications/luci-app-passwall2
-rm -rf feeds/luci/applications/luci-app-modemband
-rm -rf feeds/packages/net/{xray-core,v2ray-geodata,sing-box,chinadns-ng,dns2socks,hysteria,ipt2socks,microsocks,naiveproxy,shadowsocks-libev,shadowsocks-rust,shadowsocksr-libev,simple-obfs,tcping,trojan-plus,tuic-client,v2ray-plugin,xray-plugin,geoview,shadow-tls}
+echo "==> 克隆依赖插件"
+# passwall 的依赖包（xray-core / sing-box / hysteria / geoview ...）
+# clone https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git package/pwpage
+# golang 已改用官方 GO_DEFAULT_VERSION:=1.27，不再整目录替换 feeds/packages/lang/golang 
 
-mkdir -p package/community
-pushd package/community
 
-# 保留 helloworld 源（dev 分支，包含 tuic-client）
-git clone --depth=1 -b dev https://github.com/fw876/helloworld
-# 立刻干掉里面的 gn，避免后续被注册
-rm -rf ./helloworld/gn
-git clone --depth=1 -b main https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git
-git clone --depth=1 -b main https://github.com/Openwrt-Passwall/openwrt-passwall.git
-git clone --depth=1 -b main https://github.com/Openwrt-Passwall/openwrt-passwall2.git
-git clone --depth=1 -b master https://github.com/muink/luci-app-netspeedtest.git
-git clone --depth=1 https://github.com/nikkinikki-org/OpenWrt-nikki
-git clone --depth=1 https://github.com/1522042029/luci-app-socat
-git clone --depth=1 https://github.com/jerrykuku/luci-theme-argon
-merge_package https://github.com/MedyMa/luci-app luci-app/Luci-app/luci-app-fan
-merge_package https://github.com/MedyMa/luci-app luci-app/Luci-app/luci-app-sfp-status
-merge_package https://github.com/MedyMa/luci-app luci-app/Luci-app/luci-app-adguardhome
-merge_package https://github.com/MedyMa/luci-app luci-app/Luci-app/luci-app-modemband
-merge_package https://github.com/MedyMa/luci-app luci-app/Luci-app/luci-app-traffic
-merge_package https://github.com/MedyMa/luci-app luci-app/Luci-app/rpcd-mod-router-status
-if [ ! -f package/openwrt-packages/rpcd-mod-router-status/Makefile ] || \
-   [ ! -f package/openwrt-packages/rpcd-mod-router-status/root/etc/init.d/router-status ]; then
-    echo "Independent router status package was not fetched" >&2
-    exit 1
+mkdir -p package/small
+pushd package/small > /dev/null
+
+## kz8-small（kenzok8/small-package 软件包合集；本地 package/ 会覆盖同名 feeds 包）
+clone https://github.com/kenzok8/small-package.git kz8-small -b main
+# 按 kenzok8 官方说明清理与 ImmortalWrt 冲突的核心系统包，避免顶掉原生 base-files/dnsmasq/nftables 等
+rm -rf kz8-small/{base-files,dnsmasq,firewall*,fullconenat,libnftnl,nftables,ppp,opkg,ucl,upx,vsftpd*,miniupnpd-iptables,wireless-regdb}
+# 删除 luci-theme-design：2024 旧版模板调用 disp.node()，与 ucode LuCI 不兼容会导致后台页面报错
+rm -rf kz8-small/luci-theme-design
+# 修复 aliyundrive-webdav 翻译子包 PKG_PO_VERSION 写成 2.3.3-1（缺少 -r）导致 ImmortalWrt 25.12 apk 版本校验失败
+if [ -f kz8-small/luci-app-aliyundrive-webdav/Makefile ]; then
+  sed -i 's|^PKG_PO_VERSION:=.*|PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)|' kz8-small/luci-app-aliyundrive-webdav/Makefile
 fi
-merge_package https://github.com/kenzok8/jell jell/wrtbwmon
-merge_package "-b main https://github.com/linkease/ddnsto-openwrt-package" ddnsto-openwrt-package/ddnsto
-merge_package "-b main https://github.com/linkease/ddnsto-openwrt-package" ddnsto-openwrt-package/luci-app-ddnsto
-popd
-
-# ========== 以下为原 Fix common package 的包级修复，已整合到此处 ==========
-# 1. helloworld 专项修复：执行源专属修复脚本
-sh "$GITHUB_WORKSPACE/scripts/fix-tuic-source.sh" || exit 1
-sh "$GITHUB_WORKSPACE/scripts/fix-helloworld-hashes.sh" || exit 1
-
-# 2. 修复 gn 宿主编译失败：移除 helloworld 旧版 gn，后续用官方 feeds 适配版
-rm -rf package/community/helloworld/gn
-
-# 3. 清理 helloworld 与 PassWall 重复核心包，避免依赖冲突
-rm -rf package/community/helloworld/{xray-core,v2ray-core,sing-box,hysteria,shadowsocks-rust,shadowsocksr-libev,chinadns-ng,dns2socks,ipt2socks,microsocks,naiveproxy,simple-obfs,tcping,v2ray-plugin,xray-plugin,shadow-tls,mosdns,mihomo}
-
-# 4. 移除 mosquitto 包，彻底规避 OpenSSL 3.x 编译兼容问题
-rm -rf feeds/packages/net/mosquitto
-
-# 5. 修复 samba4 无效依赖 libcrypt-compat 警告
-if [ -f feeds/packages/net/samba4/Makefile ]; then
-    sed -i 's/libcrypt-compat //g' feeds/packages/net/samba4/Makefile
+# 修复 kz8-small 自带 check.c 的 alarm_func 签名为 void()，GCC 15 下 signal(SIGALRM, alarm_func) 报不兼容指针类型 error
+if [ -f kz8-small/shadowsocksr-libev/src/server/check.c ]; then
+  sed -i 's/^static void alarm_func()$/static void alarm_func(int sig)/' kz8-small/shadowsocksr-libev/src/server/check.c
 fi
-# ======================================================================
-
-_go_values="feeds/packages/lang/golang/golang-values.mk"
-_go_feed_default="$(sed -n 's/^GO_DEFAULT_VERSION:=[[:space:]]*//p' "$_go_values" 2>/dev/null)"
-_go_default="$_go_feed_default"
-case "$_go_default" in
-    1.[0-9]|1.1[0-9]|1.2[0-6]) _go_default=1.27 ;;
-esac
-case "$_go_default" in
-    ''|*[!0-9.]*)
-        echo 'The 25.12 packages feed must provide its native versioned Go helpers' >&2
-        exit 1
-        ;;
-esac
-if ! grep -qxF "PKG_NAME:=golang$_go_default" "feeds/packages/lang/golang/golang$_go_default/Makefile"; then
-    echo "Missing native Go $_go_default toolchain in the packages feed" >&2
-    exit 1
+# 修复 speedtest-web：git 源码 tar.zst 哈希随压缩环境变化导致校验失败（设 PKG_MIRROR_HASH:=skip）；
+# 以及重复编译时 upx 对已压缩二进制报 AlreadyPackedException 中断（追加 || true）
+if [ -f kz8-small/speedtest-web/Makefile ]; then
+  sed -i 's|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=skip|' kz8-small/speedtest-web/Makefile
+  sed -i '/upx --lzma --best .*speedtest/ s/$/ || true/' kz8-small/speedtest-web/Makefile
 fi
-if [ "$_go_default" != "$_go_feed_default" ]; then
-    sed -i "s/^GO_DEFAULT_VERSION:=.*/GO_DEFAULT_VERSION:=$_go_default/" "$_go_values" || exit 1
-fi
-rm -rf feeds/packages/net/mosdns
-git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
+# kz8-small 的 smartdns 硬编码旧的 feeds/packages/lang/rust/rust-package.mk（ImmortalWrt master 已移至 $(INCLUDE_DIR)/rust-package.mk），改用官方 feed smartdns
+rm -rf kz8-small/smartdns kz8-small/luci-app-smartdns
+# honk 直接从作者完整仓库 openwrt-honk 获取（small-package 同步漏了 update.sh）；先移除 kz8-small 同名包避免重复定义
+rm -rf kz8-small/honk kz8-small/luci-app-honk
+clone https://github.com/kenzok8/openwrt-honk.git openwrt-honk-tmp -b main
+mv openwrt-honk-tmp/honk openwrt-honk-tmp/luci-app-honk ./
+rm -rf openwrt-honk-tmp
 
-mkdir -p package/OpenClash
-pushd package/OpenClash
-git clone --depth=1 https://github.com/vernesong/OpenClash
-popd
+# 主题
+clone https://github.com/eamonxg/luci-theme-aurora.git luci-theme-aurora -b master
 
-f=feeds/packages/utils/containerd/Makefile
-if [ ! -f "$f" ]; then
-    echo "[DIY] containerd Makefile missing: $f" >&2
-elif ! grep -q 'checklinkname=0' "$f"; then
-    awk -v ins="MAKE_FLAGS += EXTRA_LDFLAGS='-s -w -checklinkname=0'" '{print} /^Build\/Compile=/ {print ins}' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
-    echo "[DIY] containerd: -checklinkname=0 injected=$(grep -c 'checklinkname=0' "$f")"
-fi
+# 定时控制
+# clone https://github.com/gaobin89/luci-app-timecontrol.git luci-app-timecontrol -b js
 
-if ! grep -q '_FORTIFY_SOURCE=0' package/libs/mbedtls/Makefile; then
-    if grep -q '\$(if \$(findstring cortex-a53,\$(CONFIG_CPU_TYPE)),-march=armv8-a)' package/libs/mbedtls/Makefile; then
-        sed -i '/$(if $(findstring cortex-a53,$(CONFIG_CPU_TYPE)),-march=armv8-a)/a TARGET_CFLAGS += -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0' package/libs/mbedtls/Makefile
-  else
-    echo 'TARGET_CFLAGS += -U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0' >> package/libs/mbedtls/Makefile
+# homeproxy（immortalwrt 版本，规则文件由 scripts/homeproxy.sh 在后面补）
+# clone https://github.com/immortalwrt/homeproxy.git homeproxy -b master
+
+# lucky
+# clone https://github.com/gdy666/luci-app-lucky.git luci-app-lucky -b main
+
+# smartdns
+# clone https://github.com/pymumu/luci-app-smartdns.git luci-app-smartdns -b master
+
+# VIKINGYFY/packages（一堆 luci 依赖）
+# clone https://github.com/VIKINGYFY/packages.git VIKINGYFY-packages -b main
+
+# passwall / passwall2
+clone https://github.com/Openwrt-Passwall/openwrt-passwall.git luci-app-passwall -b main
+clone https://github.com/Openwrt-Passwall/openwrt-passwall2.git luci-app-passwall2 -b main
+
+# ssrp
+clone https://github.com/fw876/helloworld.git luci-app-ssr-plus -b dev
+# helloworld 自带的 simple-obfs 使用旧 PKG_MIRROR_HASH 且本地覆盖官方包会导致下载失败，删除后使用保留的官方 feed 版本
+rm -rf luci-app-ssr-plus/simple-obfs
+# 修复 mihomo / xray-core 的 upx 路径：仅 feed 版 upx（ImmortalWrt）装到 hostpkg/bin；LEDE 核心 upx（package/lean/upx）本就装到 host/bin，保持默认不改
+for mf in luci-app-ssr-plus/mihomo/Makefile luci-app-ssr-plus/xray-core/Makefile; do
+  if [ -f "$mf" ] && [ ! -f ../lean/upx/Makefile ]; then
+    sed -i 's|STAGING_DIR_HOST)/bin/upx|STAGING_DIR_HOSTPKG)/bin/upx|g' "$mf"
+    grep 'STAGING_DIR_HOST.*bin/upx' "$mf" || true
   fi
-fi
-
-rm -rf feeds/packages/net/onionshare-cli
-
-bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" "$GITHUB_WORKSPACE/patches/filogic/25.12/1004-luci-package-manager-apk-upload-untrusted-master.patch" || exit 1
-
-bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" "$GITHUB_WORKSPACE/patches/filogic/25.12/1008-luci-package-manager-success-log.patch" || exit 1
-bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" "$GITHUB_WORKSPACE/patches/filogic/25.12/1009-luci-package-manager-install-local-apk.patch" || exit 1
-
-if grep -q 'mkdir $(PKG_BUILD_DIR)/bin' feeds/packages/net/vpnc/Makefile 2>/dev/null; then
-    sed -i '/mkdir $(PKG_BUILD_DIR)\/bin/s/mkdir /mkdir -p /' feeds/packages/net/vpnc/Makefile
-fi
-
-./scripts/feeds install -a
-
-# 安装官方 feeds 中的 gn 包，替换已删除的 helloworld 旧版
-./scripts/feeds install gn c-ares udns
-
-for f in \
-    package/base-files/files/etc/apk/repositories \
-    package/base-files/files/etc/apk/repositories.d/* \
-    package/utils/alpine-repositories/files/repositories; do
-    [ -f "$f" ] && grep -q 'kiddin9' "$f" 2>/dev/null && sed -i '/kiddin9/d' "$f" 2>/dev/null || true
 done
 
-rm -f package/base-files/files/etc/uci-defaults/99-apk-untrusted
-bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" "$GITHUB_WORKSPACE/patches/filogic/25.12/1005-base-files-apk-manager-fixes-master.patch" || exit 1
+# mosdns（用 find -exec 替代 grep 管道，避免 0 匹配时 pipefail 误杀脚本）
+find . -type f -name Makefile -path '*mosdns*' -exec rm -f {} +
+clone https://github.com/sbwml/luci-app-mosdns.git luci-app-mosdns -b v5
 
-if [ ! -f package/libs/mbedtls/Makefile ]; then
-  echo "WARNING: package/libs/mbedtls/Makefile not found" >&2
-elif ! grep -q 'define Package/libmbedtls' package/libs/mbedtls/Makefile; then
-  echo "WARNING: package/libs/mbedtls/Makefile does not define libmbedtls" >&2
+# adguardhome
+# git clone -b 2024.09.05 --depth 1 https://github.com/XiaoBinin/luci-app-adguardhome.git
+# clone https://github.com/kenzok78/luci-app-adguardhome.git luci-app-adguardhome -b main
+# git clone -b master --depth 1 https://github.com/rufengsuixing/luci-app-adguardhome.git
+
+# smartdns
+# git clone -b master --depth 1 https://github.com/pymumu/luci-app-smartdns.git
+# git clone -b master --depth 1 https://github.com/pymumu/smartdns.git
+# sed -i 's@include ../../lang/rust/rust-package.mk@include $(TOPDIR)/feeds/packages/lang/rust/rust-package.mk@g' smartdns/package/openwrt/Makefile
+# sed -n '33p' smartdns/package/openwrt/Makefile
+
+# 网络测速
+clone https://github.com/muink/luci-app-netspeedtest.git luci-app-netspeedtest -b master
+# clone https://github.com/sirpdboy/netspeedtest.git luci-app-netspeedtest -b main
+
+# openclash
+# clone https://github.com/vernesong/OpenClash.git OpenClash -b master
+
+# 透明代理系
+# clone https://github.com/nikkinikki-org/OpenWrt-nikki.git luci-app-nikki -b main
+# clone https://github.com/nikkinikki-org/OpenWrt-momo.git luci-app-momo -b main
+# clone https://github.com/QiuSimons/luci-app-daed.git luci-app-daed -b master
+# 流量监控（luci 前端 + bandix 核心包；核心是预编译二进制，按架构从 release 下载）
+clone https://github.com/timsaya/luci-app-bandix.git luci-app-bandix -b main
+clone https://github.com/timsaya/openwrt-bandix.git openwrt-bandix -b main
+# 温度显示（状态页）
+clone https://github.com/gSpotx2f/luci-app-temp-status.git luci-app-temp-status -b master
+# 网盘（alist 的继任者，取代已失效的 aliyundrive-webdav）
+# clone https://github.com/sbwml/luci-app-openlist2.git luci-app-openlist2 -b main
+#luci-app-wolplus
+# clone https://github.com/animegasan/luci-app-wolplus.git luci-app-wolplus -b main
+
+
+popd > /dev/null
+
+echo "==> 替换 adguardhome 与清理官方 feed mosdns"
+# 一次删净所有 adguardhome 相关 Makefile（原两行 find|grep 中前一行已删掉文件，导致后一行 grep 0 匹配触发 pipefail exit 1）
+find . -type f -name Makefile -path '*adguardhome*' -exec rm -f {} +
+# 目标目录若已存在（仅剩空壳），先移除再 mv，避免被 mv 进子目录变成 luci-app-adguardhome/luci-app-adguardhome
+rm -rf package/small/luci-app-adguardhome
+clone https://github.com/MedyMa/luci-app.git package/MedyMa-app
+mv package/MedyMa-app/Luci-app/luci-app-adguardhome package/small/luci-app-adguardhome
+rm -rf package/MedyMa-app
+
+# muink 版 luci-app-netspeedtest 依赖 +librespeed-go；LEDE 等 feed 缺该包时从 ImmortalWrt 官方 packages 仓库补齐，避免 apk 报 no such package
+if [ ! -f feeds/packages/net/librespeed-go/Makefile ] && [ ! -f package/small/librespeed-go/Makefile ]; then
+  echo "==> feed 缺少 librespeed-go，从 ImmortalWrt packages 引入以匹配 luci-app-netspeedtest 依赖"
+  mkdir -p package/small/librespeed-go/files
+  lsg_base="https://raw.githubusercontent.com/immortalwrt/packages/master/net/librespeed-go"
+  curl -fsSL --retry 3 "$lsg_base/Makefile" -o package/small/librespeed-go/Makefile
+  curl -fsSL --retry 3 "$lsg_base/files/librespeed-go.config" -o package/small/librespeed-go/files/librespeed-go.config
+  curl -fsSL --retry 3 "$lsg_base/files/librespeed-go.init" -o package/small/librespeed-go/files/librespeed-go.init
+  # 原包位于 feeds/packages/net/librespeed-go 下用 ../../lang/golang 相对路径，放进 package/small 后需改为绝对变量路径
+  sed -i 's|\.\./\.\./lang/golang/golang-package\.mk|$(TOPDIR)/feeds/packages/lang/golang/golang-package.mk|' package/small/librespeed-go/Makefile
 fi
 
-export GOEXPERIMENT=
-export GOPROXY=https://proxy.golang.org,direct
-
-_rust_makefile="feeds/packages/lang/rust/Makefile"
-if [ -f "$_rust_makefile" ]; then
-    if grep -qF -- '--set=llvm.download-ci-llvm=false' "$_rust_makefile"; then
-        echo "[DIY] rust: llvm.download-ci-llvm already false"
-    elif grep -qF -- '--set=llvm.download-ci-llvm=true' "$_rust_makefile"; then
-        sed -i 's/--set=llvm\.download-ci-llvm=true/--set=llvm.download-ci-llvm=false/' "$_rust_makefile"
-        grep -qF -- '--set=llvm.download-ci-llvm=false' "$_rust_makefile" || {
-            echo 'Failed to disable Rust CI LLVM download' >&2
-            exit 1
-        }
-        echo "[DIY] rust: llvm.download-ci-llvm=false (build LLVM from source)"
-    else
-        echo 'WARNING: rust Makefile has no llvm.download-ci-llvm flag' >&2
-    fi
+echo "==> 清理悬空软链（feeds 目录已删除、又没有补回来的那些包）"
+if [ -d package/feeds ]; then
+  find package/feeds -xtype l -delete
 fi
+echo "悬空软链数量: $(find package/feeds -xtype l 2>/dev/null | wc -l)"
 
-patch_makefile_dep \
-    package/boot/uboot-mediatek/patches/450-add-bpi-r4.patch \
-    'CONFIG_BOOTDELAY=30' \
-    'CONFIG_BOOTDELAY=10'
-
-bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" "$GITHUB_WORKSPACE/patches/filogic/25.12/1005-luci-dockerman-docker-menu.patch" || exit 1
-bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" "$GITHUB_WORKSPACE/patches/filogic/25.12/1006-luci-argon-docker-menu-layout.patch" || exit 1
-sh "$GITHUB_WORKSPACE/scripts/build-argon-styles.sh" package/community/luci-theme-argon || exit 1
-
-bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" "$GITHUB_WORKSPACE/patches/filogic/25.12/1007-luci-dhcpv4-hide-empty-identifiers.patch" || exit 1
-
-patch_dir="$GITHUB_WORKSPACE/patches/filogic/25.12"
-bash "$GITHUB_WORKSPACE/scripts/apply-patches.sh" \
-    "$patch_dir/1000-luci-rpcd-getWifiStationHints-master.patch" \
-    "$patch_dir/1000-luci-status-60wifi-master.patch" \
-    "$patch_dir/1001-luci-wireless-combined-master.patch"
+echo "✅ packages.sh 完成"
