@@ -58,6 +58,9 @@ rm -rf kz8-small/{openwrt-natmap,luci-app-fchomo,luci-app-nat6-helper,luci-app-n
 # kz8-small/netdata 2.13.1 的 Download/netdata-dashboard 从 app.netdata.cloud/agent.tar.gz 拉包（make download 实测失败），
 # 删除后由官方 packages feed（admin/netdata 1.38.1）经下面的 feeds install -a 自动补位；luci-app-netdata 前端保留。
 rm -rf kz8-small/netdata
+# kz8-small/vlmcsd 会把 feeds/packages/net/vlmcsd 顶掉，且本线编译失败（run 53255673067 三次 world 均失败于此）；
+# 删除后让 feed 自带 vlmcsd 编译（上次成功构建用的就是 feed 版本）。
+rm -rf kz8-small/vlmcsd
 # 修复 aliyundrive-webdav 翻译子包 PKG_PO_VERSION 写成 2.3.3-1（缺少 -r）导致 ImmortalWrt 25.12 apk 版本校验失败
 if [ -f kz8-small/luci-app-aliyundrive-webdav/Makefile ]; then
   sed -i 's|^PKG_PO_VERSION:=.*|PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)|' kz8-small/luci-app-aliyundrive-webdav/Makefile
