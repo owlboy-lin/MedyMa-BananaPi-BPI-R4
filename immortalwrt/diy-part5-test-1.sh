@@ -55,6 +55,9 @@ rm -rf kz8-small/{luci-app-mosdns,mosdns,luci-app-adguardhome}
 rm -rf kz8-small/{luci-app-ssr-plus,dns2tcp,lua-neturl,ipt2socks,microsocks,xray-core}
 rm -rf kz8-small/{luci-app-pptp-server,luci-app-ikev2-manager,ikev2-manager-core}
 rm -rf kz8-small/{openwrt-natmap,luci-app-fchomo,luci-app-nat6-helper,luci-app-nikki,nikki}
+# kz8-small/netdata 2.13.1 的 Download/netdata-dashboard 从 app.netdata.cloud/agent.tar.gz 拉包（make download 实测失败），
+# 删除后由官方 packages feed（admin/netdata 1.38.1）经下面的 feeds install -a 自动补位；luci-app-netdata 前端保留。
+rm -rf kz8-small/netdata
 # 修复 aliyundrive-webdav 翻译子包 PKG_PO_VERSION 写成 2.3.3-1（缺少 -r）导致 ImmortalWrt 25.12 apk 版本校验失败
 if [ -f kz8-small/luci-app-aliyundrive-webdav/Makefile ]; then
   sed -i 's|^PKG_PO_VERSION:=.*|PKG_PO_VERSION:=$(PKG_VERSION)-r$(PKG_RELEASE)|' kz8-small/luci-app-aliyundrive-webdav/Makefile
